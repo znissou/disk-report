@@ -256,6 +256,11 @@ file names, so `reports/` is git-ignored, and the app keeps its scans in your ow
   "Space the scan can't see" instead of being measured.
 - The app isn't code-signed yet, so Windows SmartScreen warns the first time it runs.
 
+## Writing about it
+
+The [press kit](docs/press-kit.md) has the facts, the measured numbers, texts you can reuse and pictures
+you can use.
+
 ## License
 
 [MIT](LICENSE)
