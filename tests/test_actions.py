@@ -20,6 +20,9 @@ import time
 import unittest
 import winreg
 
+# Where the temporary folder is given in its short form (C:\Users\RUNNER~1\... on GitHub's machines), use its full
+# name: the guard reads the account's name in the path, and would take the short one for another account.
+tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 DATA = tempfile.mkdtemp(prefix="disk-report-test-data-")
 os.environ["DISK_REPORT_DATA"] = DATA       # before app is imported: it reads it once
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
