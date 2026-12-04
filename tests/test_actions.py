@@ -463,7 +463,10 @@ class UninstallWait(unittest.TestCase):
     def test_follows_what_the_uninstaller_starts(self):
         # like NSIS and Inno Setup uninstallers: start a copy of yourself, then exit at once
         child = "import time; time.sleep(4)"
-        parent = subprocess.Popen([sys.executable, "-c", "import subprocess, sys; subprocess.Popen([sys.executable, "
+        # In a virtual environment python.exe is a small starter that runs the real one: two more processes that
+        # come and go between two looks, and the test then fails now and then. Use the real one.
+        python = getattr(sys, "_base_executable", None) or sys.executable
+        parent = subprocess.Popen([python, "-c", "import subprocess, sys; subprocess.Popen([sys.executable, "
                                    "'-c', %r], creationflags=%d)" % (child, NO_WINDOW)], creationflags=NO_WINDOW)
         tree = actions.ProcessTree(int(parent._handle))
         while parent.poll() is None:          # the app looks every 0.2 s at first

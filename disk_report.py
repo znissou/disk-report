@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Explain what is using the space on a Windows drive, as an HTML report.
 
 The report sorts everything into your files, apps and their data, caches, developer tools
@@ -726,6 +725,8 @@ class Scanner:
 
     def graft(self, tree, drive, path):
         """Scan a folder whose parent can't be listed (Store apps in WindowsApps) and hang it in the tree."""
+        if not path.lower().startswith(drive.lower() + "\\"):
+            return   # it's on another drive: nothing of it belongs in this drive's tree
         parts = path[len(drive):].strip("\\").split("\\")
         chain, node = [tree], tree
         for part in parts[:-1]:
@@ -1583,6 +1584,8 @@ def run(drive, progress=None, cancel=None):
 
     windows_apps = (tokens["%PF%"] + "\\WindowsApps").lower()
     store = [p["l"].rstrip("\\") for p in info.packages if (p.get("l") or "").lower().startswith(windows_apps + "\\")]
+    if not windows_apps.startswith(drive.lower() + "\\"):
+        store = []   # Store apps are on the Windows drive, and this scan is of another one
     if store:
         step("store", "Measuring %d Store apps..." % len(store))
         scanner.quiet = True
