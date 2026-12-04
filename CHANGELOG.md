@@ -5,6 +5,10 @@ What changed in each version of Disk Report. The downloads and the full notes of
 
 ## Not released yet
 
+Nothing yet.
+
+## 2.0.4 (4 December 2026)
+
 ### Fixed
 
 - **Scanning a drive other than the Windows drive.** A scan of `D:` counted the Store apps of `C:` as if they
@@ -20,9 +24,9 @@ What changed in each version of Disk Report. The downloads and the full notes of
   says so and offers to download Microsoft's installer.
 - **Tests for the scan and the catalog**, next to those for deleting: sizes on disk, junctions, cloud-only
   files, hard links, project folders, a whole scan of a small made-up drive, and the shape of every rule.
-- **Checks on GitHub.** Every change is tested there on Python 3.9, 3.11 and 3.13, and the installer and the
-  portable zip can be built there from the source, with their SHA-256 checksums and a signed statement of
-  where they were built. See [SECURITY.md](SECURITY.md).
+- **Built on GitHub.** Every change is tested there on Python 3.9, 3.11 and 3.13. This is the first version
+  whose installer and portable zip were built there from the source, with their SHA-256 checksums and a
+  signed statement of where they were built. See [SECURITY.md](SECURITY.md).
 
 ## 2.0.3 (17 November 2026)
 
