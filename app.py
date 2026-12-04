@@ -253,6 +253,41 @@ def already_open():
     return True
 
 
+# Microsoft's own installer for the WebView2 runtime (the small "Evergreen Bootstrapper").
+WEBVIEW2_SETUP = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+WEBVIEW2_MISSING = (
+    "Disk Report can't open its window on this PC: Microsoft Edge WebView2, a part of Windows it needs, "
+    "isn't installed.\n\n"
+    "It's free and comes from Microsoft. Download it now?\n\n"
+    "Run the file your browser downloads (MicrosoftEdgeWebview2Setup.exe), then start Disk Report again.")
+
+
+def webview2_missing():
+    """True when pywebview would fall back to the old Internet Explorer engine, which the app's page isn't
+    written for: the Edge WebView2 runtime isn't on this PC. Windows 11 comes with it and Microsoft has put it
+    on most Windows 10 PCs, so this is rare. The answer is pywebview's own, so it never differs from the
+    engine that would open."""
+    try:
+        from webview.platforms import winforms
+    except Exception:   # can't tell: start as usual
+        return False
+    return getattr(winforms, "renderer", None) == "mshtml"
+
+
+def explain_missing_webview2(ask=None, open_link=None):
+    """Say why the window can't open, and fetch Microsoft's installer if the person agrees. True if they did."""
+    if ask is None:
+        def ask(text):   # Yes / No, information icon, in front of other windows
+            return ctypes.windll.user32.MessageBoxW(None, text, APP_NAME, 0x4 | 0x40 | 0x10000) == 6
+    if not ask(WEBVIEW2_MISSING):
+        return False
+    try:
+        (open_link or os.startfile)(WEBVIEW2_SETUP)
+    except OSError:
+        return False
+    return True
+
+
 def scan_error(error):
     """What to tell the person when a scan fails."""
     own = getattr(sys, "_MEIPASS", None)
@@ -888,6 +923,9 @@ def main():
         import webview
     except ImportError:
         print("The app needs pywebview: py -m pip install pywebview")
+        return 1
+    if webview2_missing():
+        explain_missing_webview2()
         return 1
     os.makedirs(SCANS_DIR, exist_ok=True)
     try:   # its own taskbar button and icon, not Python's

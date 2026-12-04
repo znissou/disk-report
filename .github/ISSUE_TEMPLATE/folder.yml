@@ -1,0 +1,46 @@
+name: A folder Disk Report doesn't know, or labels wrongly
+description: An item shown as Unknown, a wrong safety label, or a wrong explanation.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! This is how the catalog grows. Please don't attach a report or a scan: they hold your folder and file names. Copy only the path, with your user name replaced.
+  - type: input
+    id: path
+    attributes:
+      label: Path
+      description: With your user name replaced.
+      placeholder: C:\Users\<you>\AppData\Local\SomeApp\Cache
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App it belongs to
+      placeholder: SomeApp 4.2
+  - type: dropdown
+    id: now
+    attributes:
+      label: What Disk Report says today
+      options:
+        - Unknown
+        - Safe to clean
+        - Optional
+        - Your files
+        - Uninstall to remove
+        - Keep
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What it is, and what happens when it's deleted
+      description: Does the app rebuild it or download it again? Is anything lost?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Disk Report version
+      description: Shown at the bottom of the report.
+      placeholder: "2.0.3"

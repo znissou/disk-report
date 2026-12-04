@@ -20,6 +20,9 @@ import time
 import unittest
 import winreg
 
+# Where the temporary folder is given in its short form (C:\Users\RUNNER~1\... on GitHub's machines), use its full
+# name: the guard reads the account's name in the path, and would take the short one for another account.
+tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 DATA = tempfile.mkdtemp(prefix="disk-report-test-data-")
 os.environ["DISK_REPORT_DATA"] = DATA       # before app is imported: it reads it once
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -463,7 +466,10 @@ class UninstallWait(unittest.TestCase):
     def test_follows_what_the_uninstaller_starts(self):
         # like NSIS and Inno Setup uninstallers: start a copy of yourself, then exit at once
         child = "import time; time.sleep(4)"
-        parent = subprocess.Popen([sys.executable, "-c", "import subprocess, sys; subprocess.Popen([sys.executable, "
+        # In a virtual environment python.exe is a small starter that runs the real one: two more processes that
+        # come and go between two looks, and the test then fails now and then. Use the real one.
+        python = getattr(sys, "_base_executable", None) or sys.executable
+        parent = subprocess.Popen([python, "-c", "import subprocess, sys; subprocess.Popen([sys.executable, "
                                    "'-c', %r], creationflags=%d)" % (child, NO_WINDOW)], creationflags=NO_WINDOW)
         tree = actions.ProcessTree(int(parent._handle))
         while parent.poll() is None:          # the app looks every 0.2 s at first

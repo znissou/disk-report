@@ -14,6 +14,7 @@
   <img alt="Actions" src="https://img.shields.io/badge/actions-one%20at%20a%20time-eda100">
   <img alt="Nothing automatic" src="https://img.shields.io/badge/deletes-only%20when%20you%20confirm-e87ba4">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-898781">
+  <a href="https://github.com/znissou/disk-report/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/znissou/disk-report/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
 ---
@@ -38,6 +39,21 @@ at a time.
 
 <sub>Screenshots in this README use made-up data.</sub>
 
+## Measured on a real drive
+
+One scan with version 2.0.3, timed: the `C:` drive of the author's own PC (Windows 11, SSD), from the command
+line, without administrator rights.
+
+- **Read:** 3.7 million files in 618,000 folders, 448 GB in use, in **130 seconds**
+- **Accounted for:** every byte. The items add up to the used space Windows reports, exactly
+- **Explained:** 480 items out of 480, and **99.2%** of the space got a label other than Unknown
+- **Safe to clean:** 95 GB (21%), listed biggest first
+- **Counted once:** 12.7 GB of Windows files that appear in two folders; 4.3 GB of online-only cloud files
+  left out
+
+This is one PC, and the one the catalog was written on, so it's a best case. On your drive more will be
+**Unknown**: [tell the catalog about it](CONTRIBUTING.md) and the next person gets the explanation.
+
 ## Install
 
 Download **`DiskReport-Setup-<version>.exe`** from [Releases](https://github.com/znissou/disk-report/releases)
@@ -46,7 +62,8 @@ Start menu. Prefer nothing to install? Take **`DiskReport-<version>-portable.zip
 `Disk Report.exe`.
 
 > The app isn't code-signed, so the first time Windows may say **"Windows protected your PC"**. Click
-> **More info → Run anyway**.
+> **More info → Run anyway**. [SECURITY.md](SECURITY.md) says how to check that your download is the file
+> published here.
 
 Open the app and click **Scan C: now**. The scan takes one to three minutes. After that the app opens on your
 latest report; click **Scan again** whenever you want a fresh one. Each PC keeps its own scans.
@@ -95,6 +112,7 @@ The scan also works as a single report, without the app. Install [Python 3](http
 py disk_report.py              # scan C: and open the report
 py disk_report.py --drive D    # scan another drive
 py disk_report.py --no-open    # save the report without opening it
+py disk_report.py --json scan.json   # also save the raw results
 ```
 
 The report opens in your browser and is saved in `reports\`. It's a single HTML file that works offline, so
@@ -148,10 +166,32 @@ Light and dark themes follow your Windows setting.
 | **Keep** | Needed by Windows or by an app you use. |
 | **Unknown** | Not recognised. Check what it is first. |
 
+## How it compares
+
+What each kind of tool says it does on its own pages, read in December 2026 ("No" means the pages don't say
+it does):
+
+| | Shows what's big | Says what each folder is | Labels how safe it is to remove | Says how to clean it |
+| --- | --- | --- | --- | --- |
+| **Size viewers** (maps and lists of folder sizes) | Yes, with a map | No | No | No |
+| **Windows Settings → Storage** | By category | By category | No | In part (Cleanup recommendations) |
+| **Classic cleaners** | No: they list what they can clean | At most a note per cleaner | At most a warning on some | No: they clean what you tick |
+| **disk-report** | Yes, as a list | Every item | Six labels | The setting, menu or command, per item |
+
+Explaining folders isn't unique to disk-report any more: several small tools started doing it in 2026. What
+this one puts in a single tool is the explanation, the label and the way to clean for every item, apps shown
+with their data, leftovers of uninstalled apps, project folders recognised by their files, duplicate files and
+folders, totals that add up, and a report that works offline.
+
+Where the others are better: the size viewers are much faster. The fastest read the drive's file table as
+administrator and publish a few seconds for a whole drive, where disk-report walks the folders without
+administrator rights and takes a couple of minutes. They also draw a map of the drive, which disk-report
+doesn't.
+
 ## How it works
 
-- **One fast pass over the drive.** Pure Python (`os.scandir`), about 3 million files in under two
-  minutes on an SSD. Sizes are size on disk.
+- **One pass over the drive.** Pure Python (`os.scandir`): 3.7 million files in about two minutes on an SSD
+  (see the measurement above). Sizes are size on disk.
 - **Counted once.** Windows files that appear both in `WinSxS` and `System32` (hard links) are
   counted once. Online-only cloud files are skipped because they use no local space. Junctions and
   symlinks aren't followed.
@@ -166,7 +206,8 @@ Light and dark themes follow your Windows setting.
 - **Duplicates.** Files of 20 MB or more with the same size and identical content at the start,
   middle and end; folders with exactly the same file list.
 - **The app** shows the same report in its own window ([pywebview](https://pywebview.flowrl.com/), using
-  the Edge WebView2 engine built into Windows). Scans are kept in `%LOCALAPPDATA%\Disk Report`. Before any
+  the Edge WebView2 engine built into Windows; on a PC without it, the app says so and offers Microsoft's
+  download). Scans are kept in `%LOCALAPPDATA%\Disk Report`. Before any
   delete, [`actions.py`](actions.py) checks the path against the scan and the rules above, again.
 
 ## Teach it a new folder
@@ -181,7 +222,9 @@ R(r"%LOCAL%\SomeApp\Cache", "SomeApp cache", CACHE, SAFE,
 
 Paths can use `~`, `%LOCAL%`, `%ROAMING%`, `%PD%` (ProgramData), `%PF%`, `%PF86%`, `%WIN%` and `*`
 wildcards. A command written in backticks gets a **Run** button in the app when it's also listed in
-`COMMANDS`, at the end of the catalog. Pull requests with new rules are welcome.
+`COMMANDS`, at the end of the catalog. Pull requests with new rules are welcome:
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to choose the label and how to check a rule. No time for a
+pull request? [Open an issue](https://github.com/znissou/disk-report/issues/new/choose) with the folder.
 
 ## Build the app
 
@@ -191,7 +234,10 @@ py build.py
 ```
 
 `dist\` then holds the app folder, the portable zip and, when [Inno Setup](https://jrsoftware.org/isinfo.php)
-is installed, the installer. `py -m unittest discover tests` runs the tests of the delete rules.
+is installed, the installer. `py -m unittest discover tests` runs the tests: the scan, the catalog and the
+delete rules. They need nothing but Python. GitHub runs them on every change, and can build the installer and
+the zip from this source with their checksums (see [SECURITY.md](SECURITY.md)).
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## Privacy
 
@@ -203,6 +249,8 @@ file names, so `reports/` is git-ignored, and the app keeps its scans in your ow
 ## Limitations
 
 - Windows only.
+- A scan takes a couple of minutes: it walks the folders instead of reading the drive's file table, which
+  would need administrator rights.
 - "Probably left over" and app matching are based on folder names. Check before deleting.
 - Without administrator rights, System Restore points and a few protected folders are counted under
   "Space the scan can't see" instead of being measured.
