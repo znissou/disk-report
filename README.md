@@ -63,7 +63,7 @@ Start menu. Prefer nothing to install? Take **`DiskReport-<version>-portable.zip
 
 > The app isn't code-signed, so the first time Windows may say **"Windows protected your PC"**. Click
 > **More info → Run anyway**. [SECURITY.md](SECURITY.md) says how to check that your download is the file
-> published here.
+> published here, and links to what about 70 antivirus programs say about it on VirusTotal.
 
 Open the app and click **Scan C: now**. The scan takes one to three minutes. After that the app opens on your
 latest report; click **Scan again** whenever you want a fresh one. Each PC keeps its own scans.

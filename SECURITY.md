@@ -29,7 +29,7 @@ Download only from the [Releases](https://github.com/znissou/disk-report/release
 Each release lists the SHA-256 checksum of its files. To compare, in PowerShell:
 
 ```
-Get-FileHash .\DiskReport-Setup-2.0.3.exe
+Get-FileHash .\DiskReport-Setup-<version>.exe
 ```
 
 Releases built by this repository's [Build workflow](.github/workflows/build.yml) also carry a signed statement
@@ -43,8 +43,27 @@ gh attestation verify .\DiskReport-Setup-<version>.exe -R znissou/disk-report
 Versions up to 2.0.3 were built on the author's PC and have checksums only.
 
 The app isn't code-signed yet, so Windows SmartScreen warns the first time it runs
-("Windows protected your PC" → **More info → Run anyway**). Some antivirus programs also flag apps packaged
-with PyInstaller, as this one is. If yours does, please open an issue with the antivirus name and what it says.
+("Windows protected your PC" → **More info → Run anyway**).
+
+### What antivirus programs say
+
+The files of version 2.0.4 were given to [VirusTotal](https://www.virustotal.com/), a site that checks a file
+with about 70 antivirus programs. The results on 5 December 2026:
+
+| File | Flagged by | Result |
+| --- | --- | --- |
+| `DiskReport-2.0.4-portable.zip` | 0 of 65 | [on VirusTotal](https://www.virustotal.com/gui/file/01fc80632ebf5d74cda75540dd9255cf83933c6bf27710f245ebeb5791a2552b) |
+| `Disk Report.exe`, the app inside the zip | 3 of 68 | [on VirusTotal](https://www.virustotal.com/gui/file/bd3145c483a82c2e6a5bf73db6ca3efc789b7105974743095bcac8ef2a96e10f) |
+| `DiskReport-Setup-2.0.4.exe` | 4 of 69 | [on VirusTotal](https://www.virustotal.com/gui/file/b5ce68e35bbc536163d6527d690c60df856e82d181dbbc55d89bd829e6fbfaf6) |
+
+The ones that flag it are Arctic Wolf, SecureAge and Skyhigh, plus Trapmine for the installer. None of them
+names a known virus: their answers are general ones ("Unsafe", "Malicious", "BehavesLike…"), from programs that
+guess from the way a file is built. That happens to apps that are new, not code-signed and packaged with
+PyInstaller, and this one is all three. Microsoft Defender, Kaspersky, Bitdefender, ESET, Sophos, Symantec,
+Malwarebytes and the others find nothing.
+
+Those pages show the latest check, so the numbers can change. If your antivirus flags Disk Report, please open
+an issue with its name and what it says.
 
 ## Report a problem
 
