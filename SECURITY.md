@@ -5,9 +5,17 @@ says what the app is allowed to do, how to check a download, and how to report a
 
 ## What the app does and doesn't do
 
-- **It doesn't use the network.** Neither the scan nor the app connects to the internet, and nothing about your
-  drive leaves your PC. The one exception is on a PC without Microsoft Edge WebView2: the app then offers to open
-  Microsoft's download for it in your browser, and does so only if you click Yes.
+- **Disk Report's own code doesn't use the network.** No account, no telemetry, no update check: it sends
+  nothing about your drive anywhere. On a PC without Microsoft Edge WebView2, the app offers to open Microsoft's
+  download for it in your browser, and does so only if you click Yes.
+- **The window is drawn by a part of Windows that does.** The app shows its page, which is on your PC, in
+  Microsoft Edge WebView2. That component contacts Microsoft on its own when it starts, as Edge does. Measured
+  on version 2.0.4: connections to Microsoft's servers from `msedgewebview2.exe`, and none from Disk Report's
+  own process. Microsoft describes what it collects in
+  [Data and privacy in WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy):
+  diagnostic data, which you can limit in Windows under **Settings → Privacy & security → Diagnostics &
+  feedback**, and its SmartScreen check. The command line (`py disk_report.py`) doesn't use WebView2 and has no
+  network code: its report is one HTML file that loads nothing from the internet.
 - **A scan only reads.** It reads file names, sizes and dates, Windows' list of installed apps, Android emulator
   settings files, and samples of large files when looking for duplicates.
 - **Nothing is deleted on its own.** Every delete, uninstall or command is for one item and starts only after

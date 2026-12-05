@@ -15,7 +15,7 @@ sorts every byte into your files, apps and their data, caches, developer tools a
 item a plain description, one of six safety labels (from "Safe to clean" to "Keep") and the exact setting,
 menu or command that cleans it. You can then act from the same window, one item at a time: delete to the
 Recycle Bin or for good, uninstall an app, run a cleaning command. Nothing happens unless you click and
-confirm, nothing leaves your PC, and it needs no administrator rights.
+confirm, Disk Report sends nothing anywhere, and it needs no administrator rights.
 
 ## Facts
 
@@ -27,7 +27,7 @@ confirm, nothing leaves your PC, and it needs no administrator rights.
 | Latest version | 2.0.4, 4 December 2026 ([what changed](../CHANGELOG.md)) |
 | Download | [Releases](https://github.com/znissou/disk-report/releases/latest): an installer (13 MB, for your account only, no administrator rights) or a portable zip (13 MB) |
 | Also | A command line that writes the same report as one offline HTML file, with nothing but Python installed |
-| Network | None. No account, no telemetry, no ads, no update check |
+| Network | Disk Report's own code makes no connection: no account, no telemetry, no ads, no update check. The app's window is drawn by Microsoft Edge WebView2, a part of Windows that contacts Microsoft on its own when it starts ([details](../SECURITY.md)) |
 | Administrator rights | Not needed. Optional, to also measure System Restore points and a few protected folders |
 | Interface language | English |
 | Written in | Python; the scan uses only the standard library |
@@ -77,7 +77,8 @@ an [issue](https://github.com/znissou/disk-report/issues).
 - Nothing on its own: every delete, uninstall or command is for one item and starts after you confirm.
 - It never deletes Windows, Program Files, ProgramData, AppData or your user folders themselves, another
   account's files, anything labelled Keep, or the folder of an app that's still installed.
-- It never sends anything anywhere.
+- Its own code never sends anything anywhere. (The part of Windows that draws its window does contact
+  Microsoft: see [SECURITY.md](../SECURITY.md).)
 
 ## Pictures
 
