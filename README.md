@@ -10,7 +10,7 @@
 
 <p align="center">
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2a78d6">
-  <img alt="Runs offline" src="https://img.shields.io/badge/data-stays%20on%20your%20PC-1baf7a">
+  <img alt="Your data stays on your PC" src="https://img.shields.io/badge/data-stays%20on%20your%20PC-1baf7a">
   <img alt="Actions" src="https://img.shields.io/badge/actions-one%20at%20a%20time-eda100">
   <img alt="Nothing automatic" src="https://img.shields.io/badge/deletes-only%20when%20you%20confirm-e87ba4">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-898781">
@@ -241,8 +241,14 @@ the zip from this source with their checksums (see [SECURITY.md](SECURITY.md)).
 
 ## Privacy
 
-Everything runs on your PC and nothing is sent anywhere: neither the scan nor the app connects to the
-internet. The scan reads file names, sizes and dates. The only contents it reads are Android emulator settings
+Everything runs on your PC. Disk Report's own code never connects to the internet: no account, no telemetry,
+no update check, and nothing about your drive is sent anywhere.
+
+One part isn't Disk Report's own. The app's window is drawn by Microsoft Edge WebView2, a part of Windows, and
+that component contacts Microsoft when it starts, as Edge does. [SECURITY.md](SECURITY.md) says what was
+measured and how to limit it. The command line doesn't use that component and has no network code at all.
+
+The scan reads file names, sizes and dates. The only contents it reads are Android emulator settings
 files and samples of the large files it compares when looking for duplicates. Reports contain your folder and
 file names, so `reports/` is git-ignored, and the app keeps its scans in your own AppData folder.
 

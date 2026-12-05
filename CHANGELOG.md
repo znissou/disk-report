@@ -5,7 +5,13 @@ What changed in each version of Disk Report. The downloads and the full notes of
 
 ## Not released yet
 
-Nothing yet.
+### Changed
+
+- **The privacy notes are more exact.** They said that the app never connects to the internet. That is true of
+  Disk Report's own code, but the app's window is drawn by Microsoft Edge WebView2, a part of Windows, which
+  contacts Microsoft when it starts. The README, SECURITY.md and the press kit now say so. Nothing changed in
+  the app.
+- SECURITY.md links the VirusTotal results of version 2.0.4.
 
 ## 2.0.4 (4 December 2026)
 
