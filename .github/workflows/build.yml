@@ -3,6 +3,9 @@ name: Build
 # Builds the installer and the portable zip from the source in this repository, on GitHub's own machine, and
 # publishes their SHA-256 checksums with a signed statement of where they were built (an artifact attestation).
 #
+# Two jobs: the one that installs packages and runs code can't write anything to the repository, and the one that
+# can (sign, make the draft release) only takes the files the first one made.
+#
 #   pull request, push to main   build only, to check that the app still builds
 #   run by hand                  build, attest, keep the files with the run for 30 days
 #   tag vX.Y.Z                   the same, and attach the files to a draft release. Nothing is public until
@@ -26,11 +29,8 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 30
-    permissions:
-      contents: write          # create the draft release (tags only)
-      id-token: write          # sign the attestation
-      attestations: write
-      artifact-metadata: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -71,14 +71,6 @@ jobs:
           [IO.File]::WriteAllText((Join-Path $PWD "SHA256SUMS.txt"), ($lines -join "`n") + "`n")
           Get-Content SHA256SUMS.txt
 
-      - name: Attest where the files were built
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-        uses: actions/attest@v4
-        with:
-          subject-path: |
-            dist/DiskReport-Setup-${{ steps.version.outputs.version }}.exe
-            dist/DiskReport-${{ steps.version.outputs.version }}-portable.zip
-
       - name: Keep the files with this run
         uses: actions/upload-artifact@v7
         with:
@@ -90,13 +82,40 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  publish:
+    needs: build
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write          # create the draft release (tags only)
+      id-token: write          # sign the attestation
+      attestations: write
+      artifact-metadata: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Get the files the build made
+        uses: actions/download-artifact@v8
+        with:
+          name: DiskReport-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Attest where the files were built
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/DiskReport-Setup-${{ needs.build.outputs.version }}.exe
+            dist/DiskReport-${{ needs.build.outputs.version }}-portable.zip
+
       - name: Attach them to a draft release
         if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          $version = "${{ steps.version.outputs.version }}"
+          $version = $env:VERSION
           gh release create $env:GITHUB_REF_NAME --draft --verify-tag --title "Disk Report $version" `
             --notes "Built by GitHub Actions from this tag. Checksums are in SHA256SUMS.txt." `
             "dist/DiskReport-Setup-$version.exe" "dist/DiskReport-$version-portable.zip" "dist/SHA256SUMS.txt"
