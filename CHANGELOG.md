@@ -3,9 +3,10 @@
 What changed in each version of Disk Report. The downloads and the full notes of each version are on the
 [Releases](https://github.com/znissou/disk-report/releases) page.
 
-## Not released yet
+## 2.1.0 (25 December 2026)
 
-A full review of the app: every file read, every button used, and what was found fixed.
+A full review of the app: every file read, every button used, and what was found fixed. After updating, click
+**Scan again**: labels and duplicates come from the scan, so an older one still shows the old ones.
 
 ### Deleting is safer
 
@@ -67,8 +68,8 @@ A full review of the app: every file read, every button used, and what was found
 
 - **The privacy notes are more exact.** They said that the app never connects to the internet. That is true of
   Disk Report's own code, but the app's window is drawn by Microsoft Edge WebView2, a part of Windows, which
-  contacts Microsoft when it starts. The README, SECURITY.md and the press kit now say so. Nothing changed in
-  the app.
+  contacts Microsoft when it starts. The README, SECURITY.md and the press kit now say so. The app makes no
+  connection of its own, as before.
 - SECURITY.md links the VirusTotal results of version 2.0.4.
 
 ## 2.0.4 (4 December 2026)

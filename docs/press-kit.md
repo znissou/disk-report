@@ -24,7 +24,7 @@ confirm, Disk Report sends nothing anywhere, and it needs no administrator right
 | Name | Disk Report (the repository and the command line are `disk-report`) |
 | Runs on | Windows 10 and 11, 64-bit |
 | Price and licence | Free, [MIT](../LICENSE), open source |
-| Latest version | 2.0.4, 4 December 2026 ([what changed](../CHANGELOG.md)) |
+| Latest version | 2.1.0, 25 December 2026 ([what changed](../CHANGELOG.md)) |
 | Download | [Releases](https://github.com/znissou/disk-report/releases/latest): an installer (13 MB, for your account only, no administrator rights) or a portable zip (13 MB) |
 | Also | A command line that writes the same report as one offline HTML file, with nothing but Python installed |
 | Network | Disk Report's own code makes no connection: no account, no telemetry, no ads, no update check. The app's window is drawn by Microsoft Edge WebView2, a part of Windows that contacts Microsoft on its own when it starts ([details](../SECURITY.md)) |
