@@ -107,9 +107,10 @@ RULES = [
     R("%DOCUMENTS%\\Virtual Machines\\*", "VMware VM: {0}", DEV, OPTIONAL,
       "The disk of a VMware virtual machine.", "In VMware: right-click the VM → Manage → Delete from Disk.",
       yours=True),
-    R("%ROOT%\\$Recycle.Bin", "Recycle Bin", CACHE, SAFE,
+    R("%ROOT%\\$Recycle.Bin", "Recycle Bin", CACHE, OPTIONAL,
       "Files you deleted. They keep using space until the Recycle Bin is emptied.",
-      "Right-click the Recycle Bin on the desktop → Empty Recycle Bin."),
+      "Look through it first: emptying it deletes these files for good. To empty it yourself, right-click the "
+      "Recycle Bin on the desktop → Empty Recycle Bin."),
 
     # ------------------------------------------------------------------ files at the top of C:
     R("%ROOT%\\pagefile.sys", "Page file (virtual memory)", SYSTEM, KEEP,
@@ -423,14 +424,17 @@ RULES = [
       "Android SDK"),
     R(r"~\.android", "Android tools settings", DEV, KEEP, "Settings, debug keys and emulators of the Android tools.",
       None, "Android SDK"),
-    R(r"%LOCAL%\Google\AndroidStudio*", "Android Studio caches & indexes ({0})", CACHE, SAFE,
+    # Optional, because of Local History: the IDE's own record of your recent edits is kept with the caches
+    R(r"%LOCAL%\Google\AndroidStudio*", "Android Studio caches & indexes ({0})", CACHE, OPTIONAL,
       "Code indexes, caches and logs of Android Studio. Rebuilt automatically (the first project open is slower).",
-      "Close Android Studio and delete it.", "Android Studio", special="ide_versions"),
+      "Close Android Studio and delete it. This also erases its Local History, the earlier versions of your files it "
+      "lets you go back to.", "Android Studio", special="ide_versions"),
     R(r"%ROAMING%\Google\AndroidStudio*", "Android Studio settings ({0})", APPDATA, KEEP,
       "Settings and plugins of Android Studio.", None, "Android Studio", special="ide_versions"),
-    R(r"%LOCAL%\JetBrains\*20??.*", "JetBrains IDE caches ({0})", CACHE, SAFE,
+    R(r"%LOCAL%\JetBrains\*20??.*", "JetBrains IDE caches ({0})", CACHE, OPTIONAL,
       "Code indexes and caches of a JetBrains IDE. Rebuilt automatically.",
-      "Close the IDE and delete it (or File → Invalidate Caches).", "JetBrains IDEs", special="ide_versions"),
+      "In the IDE: File → Invalidate Caches, which lets you keep Local History (the earlier versions of your files it "
+      "lets you go back to). Deleting the folder erases that history too.", "JetBrains IDEs", special="ide_versions"),
     R(r"%ROAMING%\JetBrains\*20??.*", "JetBrains IDE settings ({0})", APPDATA, KEEP,
       "Settings and plugins of a JetBrains IDE.", None, "JetBrains IDEs", special="ide_versions"),
     R(r"~\.gradle\caches", "Gradle cache", CACHE, SAFE,
@@ -445,12 +449,15 @@ RULES = [
     R(r"~\.gradle\jdks", "JDKs downloaded by Gradle", CACHE, SAFE, "Java versions Gradle downloaded for builds.",
       "Delete the folder; Gradle downloads a JDK again if a build needs it.", "Gradle"),
     R(r"~\.gradle", "Gradle settings", DEV, KEEP, "Gradle's settings and helper files.", None, "Gradle"),
-    R(r"~\.m2\repository", "Maven cache", CACHE, SAFE, "Java libraries downloaded by Maven.",
-      "Delete the folder; Maven downloads what builds need again."),
+    R(r"~\.m2\repository", "Maven cache", CACHE, OPTIONAL,
+      "Java libraries downloaded by Maven, and those you installed there yourself with `mvn install`.",
+      "Delete the folder: Maven downloads libraries again when a build needs them. Your own have to be built and "
+      "installed again."),
 
     # ------------------------------------------------------------------ Flutter / Dart
     R(r"%LOCAL%\Pub\Cache", "Dart & Flutter package cache", CACHE, SAFE, "Packages downloaded by `flutter pub get`.",
-      "Run `flutter pub cache clean`. Packages download again on the next `flutter pub get`.", "Flutter"),
+      "Run `flutter pub cache clean`. Packages download again on the next `flutter pub get`; tools you added with "
+      "`dart pub global activate` need activating again.", "Flutter"),
     R(r"%LOCAL%\.dartServer", "Dart analysis cache", CACHE, SAFE,
       "Cache of the Dart analysis server that powers code hints in VS Code and Android Studio.",
       "Close your editor and delete the folder. It's rebuilt automatically.", "Flutter", "dart-server"),
@@ -496,9 +503,10 @@ RULES = [
       "Anaconda", "conda-pkgs"),
     R(r"~\.conda\pkgs", "Conda package cache", CACHE, SAFE, "Packages conda downloaded.", "Run `conda clean --all`.",
       "Anaconda", "conda-pkgs"),
-    R(r"~\.cache", "Tool caches (.cache)", CACHE, SAFE,
+    R(r"~\.cache", "Tool caches (.cache)", CACHE, OPTIONAL,
       "A shared cache folder used by command-line tools (models, downloads, browser builds…).",
-      "Delete the subfolders of tools you no longer use; tools re-create what they need."),
+      "Open it and delete the subfolders of tools you no longer use. Most tools make theirs again, but some keep more "
+      "than copies there (LM Studio's older versions kept your chats)."),
 
     # ------------------------------------------------------------------ Go, Rust, .NET
     R(r"~\go\pkg\mod", "Go module cache", CACHE, SAFE, "Go modules downloaded for your projects.",
@@ -755,7 +763,7 @@ GROUP_ALIASES = [
 ]
 
 # Folders inside projects that can be rebuilt. name -> (kind, condition)
-# Condition: None (the name is enough), ("parent", marker bits) or ("self", marker bits).
+# Condition: None (no other folder has that name), ("parent", marker bits) or ("self", marker bits).
 ARTIFACT_KINDS = {
     "node": ("node_modules folders", DEV, SAFE,
              "JavaScript dependencies downloaded into each project.",
@@ -773,7 +781,8 @@ ARTIFACT_KINDS = {
 MARK_PACKAGE_JSON, MARK_PUBSPEC, MARK_PYVENV, MARK_CARGO = 1, 2, 4, 8
 MARK_GRADLE, MARK_PYPROJECT, MARK_CMAKE, MARK_POM, MARK_DOTNET = 16, 32, 64, 128, 256
 ARTIFACTS = {
-    "node_modules": ("node", None),
+    # without a package.json next to it, it's part of a program (npm itself, in a Node.js you unpacked somewhere)
+    "node_modules": ("node", ("parent", MARK_PACKAGE_JSON)),
     ".venv": ("venv", ("self", MARK_PYVENV)),
     "venv": ("venv", ("self", MARK_PYVENV)),
     "env": ("venv", ("self", MARK_PYVENV)),

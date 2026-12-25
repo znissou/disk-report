@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -125,7 +126,10 @@ class Walk(unittest.TestCase):
         self.assertFalse(ok(K.ARTIFACTS["target"][1], flutter, build))        # target is for Cargo and Maven
         self.assertTrue(ok(K.ARTIFACTS[".venv"][1], plain, venv))
         self.assertFalse(ok(K.ARTIFACTS["env"][1], plain, disk_report.Node("env")))   # no pyvenv.cfg inside
-        self.assertTrue(ok(K.ARTIFACTS["node_modules"][1], plain, disk_report.Node("node_modules")))
+        web, modules = disk_report.Node("shop"), disk_report.Node("node_modules")
+        web.marks = K.MARK_PACKAGE_JSON
+        self.assertTrue(ok(K.ARTIFACTS["node_modules"][1], web, modules))
+        self.assertFalse(ok(K.ARTIFACTS["node_modules"][1], plain, modules))  # an installed program's own: npm can't
 
     def test_big_files_are_listed_and_the_biggest_get_their_own_row(self):
         with mock.patch.object(disk_report, "BIG_FILE", 2 * CLUSTER), \
@@ -198,6 +202,133 @@ class Walk(unittest.TestCase):
             self.scan(cancel=stop)
 
 
+class FakeScanner:
+    def __init__(self, big_files=()):
+        self.big_files, self.cancel = list(big_files), None
+
+
+class Duplicates(unittest.TestCase):
+    """Which files and folders are called duplicates. The limits (50 MB, 100 MB) are met by files left empty inside."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="disk-report-test-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.info = mock.Mock()
+        self.info.sync_root_of.return_value = None
+
+    def folder(self, name, change=""):
+        """A folder of 101 MB; `change` is a file of it to write something else in, at the same size."""
+        path = os.path.join(self.root, name)
+        for file, size in (("video.mp4", 100 * MB), ("notes.txt", 40), ("sub\\photo.jpg", MB)):
+            write(path + "\\" + file, size)
+            if file == change:
+                with open(path + "\\" + file, "r+b") as f:
+                    f.write(b"something else")
+        return path
+
+    def same_folders(self, *paths):
+        cls = mock.Mock(items=[], claims={})
+        for path in paths:
+            node = disk_report.Node(os.path.basename(path))
+            node.size, node.files = 101 * MB, 3
+            cls.items.append(mock.Mock(cat=K.USER, container=False, nodes=[node], paths=[path]))
+        return [group["paths"] for group in disk_report.find_duplicate_folders(cls, self.info)]
+
+    def test_folders_with_the_same_files(self):
+        a, b = self.folder("a"), self.folder("b")
+        self.assertEqual(self.same_folders(a, b), [[a, b]])
+
+    def test_same_names_and_sizes_but_other_content(self):
+        a, b = self.folder("a"), self.folder("b", change="notes.txt")
+        self.assertEqual(self.same_folders(a, b), [])
+
+    def test_a_link_to_the_same_folder_is_not_its_content(self):
+        a, b, elsewhere = self.folder("a"), self.folder("b"), self.folder("elsewhere")
+        subprocess.run(["cmd", "/c", "mklink", "/J", b + "\\linked", elsewhere], check=True, capture_output=True)
+        self.assertEqual(self.same_folders(a, b), [[a, b]])
+        self.assertEqual(len(disk_report.list_files(b)), 3)
+
+    def test_a_folder_that_cannot_be_read_whole_is_not_compared(self):
+        a, b = self.folder("a"), self.folder("b")
+        with mock.patch.object(disk_report, "sample_hash", return_value=None):
+            self.assertEqual(self.same_folders(a, b), [])
+        self.assertIsNone(disk_report.list_files(self.root + "\\not there"))
+
+    def test_a_file_with_two_names_is_no_duplicate(self):
+        one, two, copy = (os.path.join(self.root, n) for n in ("one.iso", "two.iso", "copy.iso"))
+        write(one, 60 * MB)
+        write(copy, 60 * MB)
+        os.link(one, two)                                        # one file, stored once, with two names
+        cls = mock.Mock()
+        cls.owner.return_value = mock.Mock(cat=K.USER)
+        big = [(p, 60 * MB, 60 * MB, 0) for p in (one, two)]
+        self.assertEqual(disk_report.find_duplicates(cls, FakeScanner(big), self.info), [])
+        found = disk_report.find_duplicates(cls, FakeScanner(big + [(copy, 60 * MB, 60 * MB, 0)]), self.info)
+        self.assertEqual([c[0] for c in found[0]["copies"]], [one, copy])
+
+
+class Interrupted(unittest.TestCase):
+    """What stops a scan, and what doesn't."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="disk-report-test-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+
+    def scanner(self, root):
+        scanner = disk_report.Scanner(CLUSTER, [], self.root + "\\no-windows-here", root=root)
+        scanner.quiet = True
+        return scanner
+
+    def test_a_drive_unplugged_stops_the_scan(self):
+        gone = self.root + "\\unplugged"
+        with self.assertRaises(disk_report.DriveGone):
+            self.scanner(gone).scan(gone, disk_report.Node("root"), None, False)
+
+    def test_unplugged_at_any_other_moment(self):
+        with mock.patch.object(disk_report, "_run", side_effect=FileNotFoundError(2, "no such drive")):
+            with self.assertRaises(disk_report.DriveGone):
+                disk_report.run(self.root + "\\unplugged")
+            with self.assertRaises(FileNotFoundError):           # the drive is there: something else went wrong
+                disk_report.run(self.root)
+
+    def test_a_folder_that_vanished_does_not(self):
+        scanner, tree = self.scanner(self.root), disk_report.Node("root")
+        scanner.scan(self.root + "\\deleted meanwhile", tree, None, False)
+        self.assertEqual(scanner.denied, [self.root + "\\deleted meanwhile"])
+
+    def test_a_folder_that_stops_answering_halfway_keeps_what_it_listed(self):
+        write(self.root + "\\first.bin", CLUSTER)
+        real = os.scandir
+
+        class Damaged:
+            def __init__(self, path):
+                self.entries = real(path)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *error):
+                self.entries.close()
+
+            def __iter__(self):
+                yield next(self.entries)
+                raise OSError(23, "Data error")
+
+        scanner, tree = self.scanner(self.root), disk_report.Node("root")
+        with mock.patch.object(disk_report.os, "scandir", Damaged):
+            scanner.scan(self.root, tree, None, False)
+        self.assertEqual((tree.size, tree.files), (CLUSTER, 1))
+        self.assertEqual(scanner.denied, [self.root])
+
+    def test_cancelling_does_not_wait_for_windows(self):
+        cancel = threading.Event()
+        threading.Timer(0.5, cancel.set).start()
+        started = time.time()
+        with self.assertRaises(disk_report.Cancelled):
+            disk_report.run_powershell("Start-Sleep 60", cancel=cancel)
+        self.assertLess(time.time() - started, 20)
+
+
 def free_drive_letter():
     for letter in reversed(string.ascii_uppercase[3:]):
         if not os.path.exists(letter + ":\\"):
@@ -218,6 +349,8 @@ class WholeScan(unittest.TestCase):
         write(cls.root + "\\projects\\shop\\src\\main.js", 5000)
         write(cls.root + "\\projects\\shop\\node_modules\\lib\\index.bin", 3 * MB)
         write(cls.root + "\\videos\\holiday.mp4", 5 * MB)
+        write(cls.root + "\\videos\\cut \ud83d.mp4", 2 * MB)      # half an emoji, as some download tools leave
+        write(cls.root + "\\Users\\" + os.path.basename(os.path.expanduser("~")) + "\\old.zip", 2 * MB)
         letter = free_drive_letter()
         if letter is None:
             raise unittest.SkipTest("no free drive letter")
@@ -241,7 +374,7 @@ class WholeScan(unittest.TestCase):
     def test_what_was_counted(self):
         meta = self.data["meta"]
         self.assertEqual((meta["drive"], meta["version"]), (self.drive, disk_report.VERSION))
-        self.assertEqual((meta["files"], meta["denied"]), (4, 0))
+        self.assertEqual((meta["files"], meta["denied"]), (6, 0))
 
     def test_every_byte_in_use_is_in_one_item(self):
         items = sum(item["size"] for item in self.data["items"])
@@ -260,6 +393,10 @@ class WholeScan(unittest.TestCase):
         cluster = self.data["meta"]["cluster"]
         self.assertEqual(found[0]["size"], -(-3 * MB // cluster) * cluster)
         self.assertEqual(found[0]["paths"], [self.drive + "\\projects\\shop\\node_modules"])
+
+    def test_your_folder_on_another_drive_is_yours(self):
+        found = [item for item in self.data["items"] if item["name"] == "Your folder in %s\\Users" % self.drive]
+        self.assertEqual([(item["cat"], item["safety"]) for item in found], [(K.USER, K.REVIEW)])
 
     def test_the_report_is_one_file_that_works_offline(self):
         reports = [name for name in os.listdir(self.out) if name.endswith(".html")]

@@ -19,6 +19,7 @@ import threading
 import time
 import unittest
 import winreg
+from unittest import mock
 
 # Where the temporary folder is given in its short form (C:\Users\RUNNER~1\... on GitHub's machines), use its full
 # name: the guard reads the account's name in the path, and would take the short one for another account.
@@ -235,7 +236,7 @@ class GuardRules(unittest.TestCase):
         verdict = self.guard.check("C:\\Tools")
         self.assertTrue(verdict["ok"])
         self.assertEqual(verdict["keep"], ["c:\\tools\\driver"])
-        self.assertEqual(verdict["keepNames"], ["Some driver"])
+        self.assertEqual([i["name"] for i in verdict["keepItems"]], ["Some driver"])
 
     def test_installed_apps_are_uninstalled_not_deleted(self):
         self.assertFalse(self.ok(self.t["%PF%"] + "\\InstalledApp"))
@@ -290,7 +291,78 @@ class GuardRules(unittest.TestCase):
         self.assertEqual(verdict["alsoItems"][0]["size"], 4100)   # what's under its folder, not only its own share
 
 
+class ProtectedPlaces(unittest.TestCase):
+    """A folder that holds one of the places never deleted: your Documents moved to D:\\Data, a synced folder."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="disk-report-test-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.data, self.docs = os.path.join(self.root, "Data"), os.path.join(self.root, "Data", "Documents")
+        write(os.path.join(self.docs, "thesis.docx"))
+        write(os.path.join(self.data, "old.zip"))
+        self.tokens = dict(disk_report.path_tokens("C:"), **{"%DOCUMENTS%": self.docs})
+
+    def guard(self, safety="unknown", cat="other"):
+        return actions.Guard(scan_of([{"name": "Data", "cat": cat, "safety": safety, "paths": [self.data]}]), self.tokens)
+
+    def test_it_is_refused_and_says_which(self):
+        verdict = self.guard().check(self.data)
+        self.assertFalse(verdict["ok"])
+        self.assertIn(self.docs, verdict["reason"])
+        self.assertTrue(self.guard().check(self.data + "\\old.zip")["ok"])
+
+    def test_emptying_a_cache_leaves_it(self):
+        verdict = self.guard("safe", "cache").check(self.data, True)
+        self.assertTrue(verdict["ok"])
+        self.assertEqual(verdict["keep"], [actions.norm(self.docs)])
+
+    def test_one_that_is_gone_protects_nothing(self):
+        shutil.rmtree(self.docs)
+        self.assertTrue(self.guard().check(self.data)["ok"])
+
+
+class OtherDrives(unittest.TestCase):
+    def test_only_the_folder_with_your_name_is_yours(self):
+        t = disk_report.path_tokens("Q:")
+        me = os.path.basename(t["~"].rstrip("\\"))
+        scan = scan_of([{"name": "Your folder", "cat": "user", "safety": "review", "paths": ["Q:\\Users\\" + me]},
+                        {"name": "Account: Sara", "cat": "other", "safety": "review", "paths": ["Q:\\Users\\Sara"]}])
+        scan["meta"]["drive"], scan["items"][0]["paths"] = "Q:", ["Q:\\"]
+        guard = actions.Guard(scan, t)
+        self.assertTrue(guard.check("Q:\\Users\\" + me + "\\old.zip")["ok"])
+        self.assertFalse(guard.check("Q:\\Users\\Sara\\old.zip")["ok"])
+
+
+class OpeningThings(unittest.TestCase):
+    def test_explorer_gets_a_folder_with_a_backslash_at_its_end(self):
+        # or Windows would run a "setup.bat" next to the folder "setup"
+        root = tempfile.mkdtemp(prefix="disk-report-test-")
+        self.addCleanup(shutil.rmtree, root, True)
+        with mock.patch.object(actions.subprocess, "Popen") as popen:
+            actions.reveal(root)
+        command = popen.call_args[0][0]
+        self.assertTrue(command.lower().endswith('\\explorer.exe" "%s\\"' % root.lower()), command)
+
+    def test_administrator_terminals_start_in_windows_folder(self):
+        command, folders = next(iter(catalog.COMMANDS)), []
+        with mock.patch.object(actions, "start", lambda file, params="", admin=False, hwnd=None, folder=None:
+                               folders.append((file.lower(), (folder or "").lower()))):
+            actions.run_command(command, admin=True)
+        system = (actions.windows_folder() + "\\System32").lower()
+        self.assertEqual(folders, [(system + "\\cmd.exe", system)])
+
+    def test_text_with_half_a_character_can_be_copied(self):
+        with mock.patch.object(actions, "user32", create=True) as user32:
+            user32.OpenClipboard.return_value = 0           # nobody's clipboard is touched
+            self.assertFalse(actions.copy_text("cut \ud83d.mp4"))
+
+
 class UninstallCommands(unittest.TestCase):
+    def test_batch_file_uninstallers(self):
+        for name in ("uninstall.bat", "remove.cmd", "UNINST.COM"):
+            exe, args = actions.split_command("C:\\Program Files\\Tool\\%s /all" % name)
+            self.assertEqual((exe, args.strip()), ("C:\\Program Files\\Tool\\" + name, "/all"))
+
     def test_split_command(self):
         self.assertEqual(actions.split_command('"C:\\Program Files\\App\\unins000.exe" /SILENT'),
                          ("C:\\Program Files\\App\\unins000.exe", "/SILENT"))
@@ -358,6 +430,11 @@ class AppDeleting(unittest.TestCase):
 
         actions.recycle = recycle
         self.addCleanup(setattr, actions, "recycle", real)
+        self.too_big = []           # what the imitated Recycle Bin has no room for
+        found = mock.patch.object(actions, "in_recycle_bin",
+                                  lambda paths, drive, since: {p for p in paths if p not in self.too_big})
+        found.start()
+        self.addCleanup(found.stop)
 
     def api(self, items):
         shutil.rmtree(app.SCANS_DIR, True)
@@ -405,6 +482,23 @@ class AppDeleting(unittest.TestCase):
         self.assertEqual(self.calls, [[dump]])
         self.assertEqual(result["paths"][0]["state"], "trashed")
         self.assertFalse(os.path.exists(dump))
+
+    def test_what_was_too_big_for_the_recycle_bin_is_deleted(self):
+        folder = os.path.join(self.root, "Huge")
+        write(os.path.join(folder, "a.bin"))
+        self.too_big = [folder]
+        api = self.api([{"name": "Huge", "cat": "other", "safety": "unknown", "paths": [folder]}])
+        result = self.finish(api, api.delete("C:", [folder], "trash", False))
+        self.assertEqual(result["paths"], [{"path": folder, "state": "deleted"}])
+        self.assertEqual((result["forever"], result["pieces"]), (1, []))
+
+    def test_the_other_copies_still_there(self):
+        one, two, gone = (os.path.join(self.root, "%s.iso" % n) for n in ("one", "two", "gone"))
+        write(one)
+        write(two)
+        api = self.api([{"name": "Images", "cat": "user", "safety": "review", "paths": [self.root]}])
+        self.assertEqual(api.check("C:", [one], False, [two, gone])["copies"], [two])
+        self.assertEqual(api.check("C:", [one], False, [gone])["copies"], [])
 
     def test_part_moved_is_partial(self):
         tools = os.path.join(self.root, "Tools")
@@ -552,6 +646,19 @@ class ElevatedHelper(unittest.TestCase):
         self.assertFalse(os.path.exists(self.target))
         self.assertEqual(app.read_json(self.result)[0]["files"], 1)
 
+    def test_apps_installed_only_for_you_count_under_another_account(self):
+        # the app saw "Tools" installed; the administrator whose password was asked for doesn't have it
+        scan = scan_of([{"name": "Tools", "cat": "app", "safety": "uninstall", "group": "Tools", "paths": [self.target]}])
+        scan["apps"] = {"Tools": [{"name": "Tools 1.0", "kind": "win32",
+                                   "ref": {"hive": "HKCU", "view": 0, "key": "{disk-report-test-not-there}"}}]}
+        app.write_json(self.scan, scan)
+        with open(self.task, encoding="utf-8") as f:
+            task = json.load(f)
+        app.write_json(self.task, dict(task, scanHash=app.sha256(self.scan), installed=["Tools"]))
+        self.assertEqual(app.elevated(self.task, app.sha256(self.task)), 0)
+        self.assertIn("refused", app.read_json(self.result)[0])
+        self.assertTrue(os.path.isfile(os.path.join(self.target, "old.zip")))
+
     def test_refuses_a_changed_task_file(self):
         with open(self.task, encoding="utf-8") as f:
             task = json.load(f)
@@ -622,6 +729,17 @@ class Closing(unittest.TestCase):
         while "closed" not in self.calls and time.time() < deadline:
             time.sleep(0.05)
         self.assertEqual(self.calls, ["told the page", "closed"])
+
+    def test_asks_first_during_a_scan(self):
+        self.api._scan = {"running": True}
+        self.assertFalse(self.api._on_closing())
+        deadline = time.time() + 10
+        while not self.calls and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(self.calls, ["told the page"])
+        self.api.close(False)                       # "Keep scanning": the next time it asks again
+        self.assertFalse(self.api._on_closing())
+        self.assertTrue(self.api._on_closing())     # closing again, without answering, closes
 
     def test_closing_again_closes_at_once(self):
         release = threading.Event()
@@ -794,6 +912,18 @@ class Labels(unittest.TestCase):
         self.assertEqual(made[(catalog.CACHE, "2024.3.2")].safety, catalog.SAFE)
         self.assertEqual(made[(catalog.APPDATA, "2026.1.2")].safety, catalog.KEEP)     # the current one stays
 
+    def test_nothing_is_called_a_leftover_when_store_apps_could_not_be_listed(self):
+        for known, flags in ((True, {"leftover"}), (False, set())):
+            cls, t = self.classifier()
+            cls.info.packages_known, cls.info.pfns = known, set()
+            cls.info.package_name = lambda name: name.split("_")[0]
+            found = []
+            cls.claim = lambda path, node, item: found.append(item)
+            path = t["%LOCAL%"] + "\\Packages\\Some.App_8wekyb3d8bbwe"
+            cls.auto("packages", disk_report.Node("Some.App_8wekyb3d8bbwe"), path)
+            self.assertEqual(found[0].flags, flags)
+            self.assertEqual(found[0].safety, catalog.OPTIONAL if known else catalog.UNINSTALL)
+
     def rule(self, name):
         return next(r for r in catalog.RULES if r["name"] == name)
 
@@ -876,8 +1006,14 @@ class RestoredFromTheBin(unittest.TestCase):
             {"kind": "delete", "mode": "trash", "contents": True, "paths": [{"path": cache, "state": "trashed"}]},
             {"kind": "delete", "mode": "trash", "paths": [{"path": back, "state": "trashed"}]},   # logged by 2.0.x
             {"kind": "delete", "mode": "forever", "paths": [{"path": gone, "state": "deleted"}]}]
+        for record in records:
+            record["time"] = time.time() + 60
+        remade = os.path.join(self.root, "remade")           # its app made the folder again after the move
+        os.makedirs(remade)
+        records.append({"kind": "delete", "mode": "trash", "began": time.time() - 3600, "pieces": [remade],
+                        "paths": [{"path": remade, "state": "trashed"}]})
         real = actions.recycle_bin_items
-        actions.recycle_bin_items = lambda drive: {actions.norm(still): (5000, 0)}
+        actions.recycle_bin_items = lambda drive, since=None: {actions.norm(still): (5000, 0)}
         self.addCleanup(setattr, actions, "recycle_bin_items", real)
         marked = app.bin_marks(records, "C:")
         self.assertEqual(marked[0]["bin"], {back: "restored", still: "in", gone: "gone"})
@@ -885,6 +1021,35 @@ class RestoredFromTheBin(unittest.TestCase):
         self.assertNotIn("bin", marked[2])          # a cache emptied by 2.0.x: its pieces weren't logged
         self.assertEqual(marked[3]["bin"], {back: "restored"})
         self.assertNotIn("bin", marked[4])
+        self.assertEqual(marked[5]["bin"], {remade: "gone"})
+
+    def test_what_did_not_fit_in_the_recycle_bin(self):
+        mine = os.path.join(self.root, "S-1-5-21-test")
+        os.makedirs(mine)
+        since = time.time() - 60
+        self.index(mine, "OLD111", "C:\\Older")               # there before: not read
+        os.utime(os.path.join(mine, "$IOLD111"), (since - 100, since - 100))
+        write(os.path.join(mine, "$ROLD111"))
+        moved = ["C:\\Small", "C:\\Huge"]
+        where = lambda: actions.in_recycle_bin(moved, "C:", since, root=self.root)
+        self.assertEqual(where(), set())
+        self.index(mine, "ABC123", "C:\\Small")
+        write(os.path.join(mine, "$RABC123"))
+        self.assertEqual(where(), {"C:\\Small"})
+        real, asked = actions._read_bin_index, []
+        def held_by_windows(path, times=3):                     # for a moment after the move, it can't be opened
+            asked.append(path)
+            return real(path) if len(asked) > times else None
+        actions._bin_index.clear()
+        with mock.patch.object(actions, "_read_bin_index", held_by_windows):
+            self.assertEqual(where(), {"C:\\Small"})
+        actions._bin_index.clear()
+        with mock.patch.object(actions, "_read_bin_index", return_value=None), mock.patch.object(actions.time, "sleep"):
+            self.assertIsNone(where())                          # nothing is called deleted for good on a guess
+        self.index(mine, "DEF456", "C:\\Something else")       # Windows may have written one of them another way
+        write(os.path.join(mine, "$RDEF456"))
+        self.assertIsNone(where())
+        self.assertEqual(actions.in_recycle_bin(moved, "C:", since, root=self.root + "\\no bin"), set())
 
     def test_a_move_logs_what_went_and_when(self):
         folder = os.path.join(self.root, "junk")
@@ -892,6 +1057,9 @@ class RestoredFromTheBin(unittest.TestCase):
         real = actions.recycle
         actions.recycle = lambda paths, hwnd=None: [shutil.rmtree(p) for p in paths] and {"ok": True}
         self.addCleanup(setattr, actions, "recycle", real)
+        found = mock.patch.object(actions, "in_recycle_bin", lambda paths, drive, since: set(paths))
+        found.start()
+        self.addCleanup(found.stop)
         api = AppDeleting.api(self, [{"name": "junk", "cat": "other", "safety": "unknown", "paths": [folder]}])
         result = AppDeleting.finish(api, api.delete("C:", [folder], "trash", False))
         self.assertEqual(result["pieces"], [folder])
@@ -899,6 +1067,30 @@ class RestoredFromTheBin(unittest.TestCase):
         done = api.done("C:")
         self.assertEqual(done[-1]["time"], result["time"])
         self.assertEqual(done[-1]["bin"], {folder: "gone"})   # the stand-in Recycle Bin above keeps nothing
+
+
+class NoRecycleBin(unittest.TestCase):
+    """Windows deletes for good, without a word, what it's asked to recycle on a drive that has no Recycle Bin."""
+
+    def test_nothing_is_handed_to_windows(self):
+        folder = tempfile.mkdtemp(prefix="disk-report-test-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "thesis.docx")
+        write(path)
+        with mock.patch.object(actions, "recycle_bin", return_value=None), \
+                mock.patch.object(actions.shell32, "SHFileOperationW") as windows:
+            result = actions.recycle([path])
+        self.assertFalse(windows.called)
+        self.assertFalse(result["ok"])
+        self.assertIn("no Recycle Bin", result["error"])
+        self.assertTrue(os.path.isfile(path))
+
+    def test_one_that_is_turned_off_counts_as_none(self):
+        for name in ("NoRecycleFiles", "NukeOnDelete"):
+            asked = lambda key, value, name=name: (int(value == name), winreg.REG_DWORD)
+            with mock.patch.object(actions.winreg, "OpenKey"), mock.patch.object(actions.winreg, "QueryValueEx", asked), \
+                    mock.patch.object(actions, "recycle_bin", return_value={"size": 0, "items": 0}):
+                self.assertFalse(actions.has_recycle_bin("C:"), name)
 
 
 class RecycleBin(unittest.TestCase):

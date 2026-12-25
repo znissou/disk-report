@@ -45,6 +45,7 @@ FILE_NODE = 256 * MB    # files at least this big get their own entry, so rules 
 BIG_FILE = 20 * MB      # files at least this big are remembered (biggest files, duplicates)
 MIN_ITEM = 1 * MB       # smaller items are summed up instead of listed
 DETAIL_MIN = 10 * MB    # items at least this big get a breakdown of what's inside
+COMPARE_FILES = 1000    # how many files of two folders are opened, at most, before calling the folders the same
 NOTE_MIN = 50 * MB      # "no matching app" notes only for folders at least this big
 
 CLOUD_ONLY = 0x00400000 | 0x00040000 | 0x00001000  # recall on data access / on open, offline
@@ -92,6 +93,15 @@ SYNC_PROVIDERS = {"onedrive": "OneDrive", "synologydrive": "Synology Drive", "cr
 
 class Cancelled(Exception):
     """Raised inside a scan when its cancel event is set."""
+
+
+class DriveGone(Exception):
+    """Raised when the drive being scanned is no longer there: what was read so far isn't the whole drive."""
+
+
+def stop_if(cancel):
+    if cancel is not None and cancel.is_set():
+        raise Cancelled()
 
 
 def say(text, end="\n"):
@@ -249,16 +259,30 @@ def values(key):
         i += 1
 
 
-def run_powershell(script, timeout=180):
+def run_powershell(script, timeout=180, cancel=None):
+    """What a PowerShell script writes, or None when it couldn't run, took too long or wrote nothing."""
     full = "$ErrorActionPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + script
     try:
         # stdin from DEVNULL: a windowed app has no console input to pass on
-        done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                               "-Command", full], capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout,
-                              creationflags=NO_WINDOW)
+        started = subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                                    "-Command", full], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                   stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
     except (OSError, subprocess.SubprocessError):
         return None
-    return done.stdout.decode("utf-8-sig", "replace").strip() or None
+    end = time.time() + timeout
+    with started:
+        while True:
+            try:
+                out = started.communicate(timeout=0.3)[0]
+                return out.decode("utf-8-sig", "replace").strip() or None
+            except subprocess.TimeoutExpired:
+                cancelled = cancel is not None and cancel.is_set()
+                if cancelled or time.time() > end:
+                    started.kill()
+                    started.communicate()
+                    if cancelled:
+                        raise Cancelled() from None
+                    return None
 
 
 def exe_path(command):
@@ -285,12 +309,14 @@ GENERIC_SUBDIRS = {"bin", "bin64", "x64", "x86", "application", "app", "program"
 class SysInfo:
     """What Windows knows about the installed apps, read once before classifying."""
 
-    def __init__(self, drive, tokens):
+    def __init__(self, drive, tokens, cancel=None):
         self.drive = drive
         self.tokens = tokens
+        self.cancel = cancel
         self.admin = is_admin()
         self.uninstall = []
         self.packages = []
+        self.packages_known = False   # stays False when Windows' list of Store apps can't be read
         self.package_names = {}
         self.pfns = set()
         self.pythons = set()
@@ -394,7 +420,7 @@ class SysInfo:
             "u=$_.PackageFullName;l=$_.InstallLocation;fw=[bool]$_.IsFramework;s=[string]$_.SignatureKind;"
             "nr=[bool]$_.NonRemovable}});"
             "$s=@(Get-StartApps|ForEach-Object{[pscustomobject]@{n=$_.Name;a=$_.AppID}});"
-            "ConvertTo-Json -Compress -Depth 3 @{p=$p;s=$s}")
+            "ConvertTo-Json -Compress -Depth 3 @{p=$p;s=$s}", cancel=self.cancel)
         if not out:
             return
         try:
@@ -403,6 +429,7 @@ class SysInfo:
             return
         self.packages = [p for p in (data.get("p") or []) if isinstance(p, dict)]
         self.pfns = {(p.get("f") or "").lower() for p in self.packages}
+        self.packages_known = bool(self.packages)   # every Windows has some: an empty list is a failed one
         for s in data.get("s") or []:
             app_id = (s or {}).get("a") or ""
             if "!" in app_id and s.get("n"):
@@ -484,7 +511,7 @@ class SysInfo:
         out = run_powershell(
             "$v=(Get-CimInstance Win32_Volume -Filter \"DriveLetter='%s'\").DeviceID;"
             "$t=0;Get-CimInstance Win32_ShadowStorage|ForEach-Object{if(-not $v -or $_.Volume.DeviceID -eq $v)"
-            "{$t+=$_.UsedSpace}};$t" % self.drive, timeout=60)
+            "{$t+=$_.UsedSpace}};$t" % self.drive, timeout=60, cancel=self.cancel)
         try:
             self.restore_points = int(float(out)) if out else None
         except ValueError:
@@ -587,8 +614,9 @@ class Node:
 class Scanner:
     """Walks the drive once and keeps a tree of every folder of 2 MB or more."""
 
-    def __init__(self, cluster, stat_roots, windows_dir, progress=None, cancel=None):
+    def __init__(self, cluster, stat_roots, windows_dir, progress=None, cancel=None, root=None):
         self.cluster = cluster
+        self.root = root         # the drive ("E:\\"): when given, its disappearing stops the scan with DriveGone
         self.stats = {p.lower(): [{}, [0, 0, 0, 0]] for p in stat_roots}   # per your-files folder: types, ages
         self.windows_dir = windows_dir.lower()
         self.big_files = []      # (path, size on disk, size, modified)
@@ -617,14 +645,19 @@ class Scanner:
             say("\r  Scanning... %s files in %s folders (%d s)   " % (format(self.files, ","), format(self.dirs, ","),
                                                                      now - self.started), end="\n" if final else "")
 
+    def unreadable(self, path, error):
+        """A folder that can't be read: one the scan has no right to, or one of a drive that was just unplugged."""
+        if self.root and not isinstance(error, PermissionError) and not os.path.isdir(self.root):
+            raise DriveGone(self.root[:2])
+        self.denied.append(path)
+
     def scan(self, path, node, acc, in_windows):
-        if self.cancel is not None and self.cancel.is_set():
-            raise Cancelled()
+        stop_if(self.cancel)
         self.dirs += 1
         try:
             entries = os.scandir(LONG + path)
-        except OSError:
-            self.denied.append(path)
+        except OSError as e:
+            self.unreadable(path, e)
             return
         self.stack.append(node)
         base = path if path.endswith("\\") else path + "\\"
@@ -632,51 +665,55 @@ class Scanner:
         subdirs, kids = [], []
         size = files = cloud = marks = 0
         c = self.cluster
-        with entries:
-            for e in entries:
-                try:
-                    st = e.stat(follow_symlinks=False)
-                except OSError:
-                    continue
-                attrs = st.st_file_attributes
-                if attrs & REPARSE and st.st_reparse_tag & NAME_SURROGATE:
-                    continue   # junction or symlink: what it points to is counted where it really is
-                if attrs & DIRECTORY:
-                    subdirs.append((e.name, st.st_mtime))
-                    continue
-                if attrs & CLOUD_ONLY:
-                    cloud += st.st_size
-                    continue
-                n = st.st_size
-                d = 0 if n < 800 else -(-n // c) * c   # size on disk; tiny files live in the file table
-                size += d
-                files += 1
-                name = e.name
-                if name in MARKER_NAMES:
-                    marks |= MARKER_NAMES[name]
-                elif name.endswith("proj") and os.path.splitext(name.lower())[1] in PROJECT_EXTS:
-                    marks |= K.MARK_DOTNET
-                if acc is not None:
-                    low = name.lower()
-                    dot = low.rfind(".")
-                    kind = TYPE_OF.get(low[dot + 1:], "Other") if dot > 0 else "Other"
-                    rec = acc[0].get(kind)
-                    if rec is None:
-                        acc[0][kind] = [d, 1]
-                    else:
-                        rec[0] += d
-                        rec[1] += 1
-                    age = self.now - st.st_mtime
-                    acc[1][0 if age < AGE_LIMITS[0] else 1 if age < AGE_LIMITS[1] else 2 if age < AGE_LIMITS[2] else 3] += d
-                if d >= BIG_FILE:
-                    if not in_windows:
-                        self.big_files.append((base + name, d, n, st.st_mtime))
-                    if d >= FILE_NODE:
-                        f = Node(name, st.st_mtime, True)
-                        f.size, f.files = d, 1
-                        kids.append(f)
-                if chain is not None:
-                    self.windows_files.append((base + name, d, chain))
+        try:
+            with entries:
+                for e in entries:
+                    try:
+                        st = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    attrs = st.st_file_attributes
+                    if attrs & REPARSE and st.st_reparse_tag & NAME_SURROGATE:
+                        continue   # junction or symlink: what it points to is counted where it really is
+                    if attrs & DIRECTORY:
+                        subdirs.append((e.name, st.st_mtime))
+                        continue
+                    if attrs & CLOUD_ONLY:
+                        cloud += st.st_size
+                        continue
+                    n = st.st_size
+                    d = 0 if n < 800 else -(-n // c) * c   # size on disk; tiny files live in the file table
+                    size += d
+                    files += 1
+                    name = e.name
+                    if name in MARKER_NAMES:
+                        marks |= MARKER_NAMES[name]
+                    elif name.endswith("proj") and os.path.splitext(name.lower())[1] in PROJECT_EXTS:
+                        marks |= K.MARK_DOTNET
+                    if acc is not None:
+                        low = name.lower()
+                        dot = low.rfind(".")
+                        kind = TYPE_OF.get(low[dot + 1:], "Other") if dot > 0 else "Other"
+                        rec = acc[0].get(kind)
+                        if rec is None:
+                            acc[0][kind] = [d, 1]
+                        else:
+                            rec[0] += d
+                            rec[1] += 1
+                        age = self.now - st.st_mtime
+                        acc[1][0 if age < AGE_LIMITS[0] else 1 if age < AGE_LIMITS[1] else
+                               2 if age < AGE_LIMITS[2] else 3] += d
+                    if d >= BIG_FILE:
+                        if not in_windows:
+                            self.big_files.append((base + name, d, n, st.st_mtime))
+                        if d >= FILE_NODE:
+                            f = Node(name, st.st_mtime, True)
+                            f.size, f.files = d, 1
+                            kids.append(f)
+                    if chain is not None:
+                        self.windows_files.append((base + name, d, chain))
+        except OSError as e:   # a damaged folder that stops answering halfway: what it listed still counts
+            self.unreadable(path, e)
         self.files += files
         self.counted += size
         node.size, node.files, node.cloud, node.marks = size, files, cloud, marks
@@ -702,6 +739,8 @@ class Scanner:
         files.sort(key=lambda f: f[0].lower().startswith(sxs))   # keep the System32 copy, drop the WinSxS one
 
         def link_id(path):
+            if self.cancel is not None and self.cancel.is_set():
+                return None        # the files still waiting go by at once
             try:
                 s = os.stat(LONG + path, follow_symlinks=False)
             except OSError:
@@ -720,6 +759,7 @@ class Scanner:
                     saved += d
                 else:
                     seen.add(ino)
+        stop_if(self.cancel)
         self.windows_files = []
         return saved
 
@@ -1003,7 +1043,7 @@ class Classifier:
         group, apps = self.info.apps.match(base)
         item.group = group or pretty_folder(base)
         item.name = "%s update downloads" % item.group
-        if not group:
+        if not group and self.info.packages_known:
             item.notes.append("No installed app matches '%s': this is probably left over." % base)
             item.flags.add("leftover")
 
@@ -1122,6 +1162,11 @@ class Classifier:
                                 "it, so it was probably made by you, by a portable tool or by a driver installer."
                                 % self.drive,
                                 "Open it to see what it is. Delete it only if you know you don't need it.")
+        elif kind == "users" and name.lower() == os.path.basename(self.tokens["~"].rstrip("\\")).lower():
+            # your profile itself is a container of its own, so this is a folder of yours on another drive
+            item = self.new("Your folder in " + self.drive + "\\Users", K.USER, K.REVIEW,
+                            "The folder with your account's name on this drive: files you keep here, or your files "
+                            "from another Windows.", "Open it and delete what you no longer need.")
         elif kind == "users":
             item = self.new("Account: " + name, K.OTHER, K.REVIEW,
                             "Files of another account on this PC. Only that account or an administrator can see "
@@ -1147,7 +1192,7 @@ class Classifier:
             else:
                 item = self.new(name, K.APPDATA, K.UNKNOWN, "%s of an app or tool called '%s'." % (place, name),
                                 "Search the folder name to see which program uses it.")
-                if node.size >= NOTE_MIN:
+                if node.size >= NOTE_MIN and self.info.packages_known:
                     item.flags.add("nomatch")
                     item.notes.append("No installed app has a similar name. It may be left over from an app you "
                                       "removed, or belong to a tool without an installer.")
@@ -1159,6 +1204,13 @@ class Classifier:
                                 "Data of the Microsoft Store app %s." % display,
                                 "Settings → Apps → Installed apps → %s → ⋯ → Advanced options: 'Reset' empties it, "
                                 "'Uninstall' removes it." % display, group)
+            elif not self.info.packages_known:
+                item = self.new(display + " (app data)", K.APPDATA, K.UNINSTALL,
+                                "Data of the Microsoft Store app %s." % display,
+                                "If the app is still there, Settings → Apps → Installed apps → %s → ⋯ → Uninstall "
+                                "removes it. Scan again to find out whether it's a leftover." % display, group)
+                item.notes.append("Windows' list of Store apps couldn't be read during this scan, so Disk Report can't "
+                                  "tell whether this app is still installed.")
             else:
                 item = self.new(display + " (app data)", K.APPDATA, K.OPTIONAL,
                                 "Data of the Microsoft Store app %s." % display, "Delete the folder.", group)
@@ -1235,8 +1287,8 @@ class Classifier:
                     if not parent.kids:
                         continue
                     for k in parent.kids.values():
-                        if k.isfile:
-                            continue
+                        if k.isfile or (k.name.lower() == "resources" and k.kid("app")):
+                            continue     # resources\\app: a program (VS Code…) with its own node_modules, not a project
                         kpath = ppath + "\\" + k.name
                         other = self.claims.get(kpath.lower())
                         if other is not None and other is not owner:
@@ -1376,8 +1428,18 @@ def sample_hash(path, size, chunk=1024 * 1024):
     return h.hexdigest()
 
 
+def file_id(path):
+    """What Windows knows a file by, whatever its name: two names with the same one are a single file (hard links)."""
+    try:
+        s = os.stat(LONG + path, follow_symlinks=False)
+    except OSError:
+        return path
+    return (s.st_dev, s.st_ino) if s.st_nlink > 1 else path
+
+
 def find_duplicates(cls, scanner, info):
-    """Same-size files in your own folders whose start, middle and end are identical."""
+    """Same-size files in your own folders whose start, middle and end are identical. A file with several names is
+    stored once, so it's no duplicate of itself."""
     by_size = defaultdict(list)
     for path, d, n, mtime in scanner.big_files:
         item = cls.owner(path)
@@ -1387,8 +1449,13 @@ def find_duplicates(cls, scanner, info):
     for size, files in by_size.items():
         if len(files) < 2:
             continue
-        by_hash = defaultdict(list)
+        by_hash, ids = defaultdict(list), set()
         for path, d, mtime in files:
+            stop_if(scanner.cancel)
+            ident = file_id(path)
+            if ident in ids:
+                continue
+            ids.add(ident)
             h = sample_hash(path, size)
             if h:
                 by_hash[h].append((path, d, mtime))
@@ -1404,8 +1471,49 @@ def sync_label(info, path):
     return found[1] if found else None
 
 
-def find_duplicate_folders(cls, info):
-    """Folders with the same size, the same number of files and the same file list."""
+def list_files(folder, cancel=None):
+    """Every file in a folder and its subfolders, as {(path inside it, lower case): size}. Links to other places are
+    left out, never followed. None when part of it can't be read or is only in the cloud: it can't be compared."""
+    out, stack = {}, [""]
+    while stack:
+        inner = stack.pop()
+        stop_if(cancel)
+        try:
+            with os.scandir(LONG + folder + inner) as entries:
+                for e in entries:
+                    st = e.stat(follow_symlinks=False)
+                    attrs = st.st_file_attributes
+                    if attrs & REPARSE and st.st_reparse_tag & NAME_SURROGATE:
+                        continue
+                    if attrs & DIRECTORY:
+                        stack.append(inner + "\\" + e.name)
+                    elif attrs & CLOUD_ONLY:
+                        return None      # opening it would download it
+                    else:
+                        out[(inner + "\\" + e.name).lower()] = st.st_size
+        except OSError:
+            return None
+    return out
+
+
+def folder_print(folder, files, cancel=None):
+    """A fingerprint of what the files of a folder contain: samples of its biggest files and of others spread over the
+    rest, COMPARE_FILES at most. None when one can't be read."""
+    names = sorted((n for n, size in files.items() if size), key=lambda n: (-files[n], n))
+    big, rest = names[:COMPARE_FILES // 2], names[COMPARE_FILES // 2:]
+    step = max(1, -(-len(rest) // (COMPARE_FILES // 2)))
+    h = hashlib.blake2b(digest_size=16)
+    for name in big + rest[::step]:
+        stop_if(cancel)
+        part = sample_hash(folder + name, files[name], 64 * 1024)
+        if part is None:
+            return None
+        h.update(part.encode())
+    return h.hexdigest()
+
+
+def find_duplicate_folders(cls, info, cancel=None):
+    """Folders with the same files: the same names and sizes, and the same content wherever it was compared."""
     candidates = defaultdict(list)
     for owner in [it for it in cls.items if it.cat in (K.USER, K.OTHER) and not it.container]:
         for node, path in zip(owner.nodes, owner.paths):
@@ -1428,18 +1536,18 @@ def find_duplicate_folders(cls, info):
             continue
         if any(any(p.lower().startswith(g.lower() + "\\") for g in done["paths"]) for done in groups for p in paths):
             continue
-        listings = {}
+        listings = defaultdict(list)
         for p in paths:
-            listing = set()
-            for dp, _, fns in os.walk(LONG + p):
-                rel = dp[len(LONG + p):].lower()
-                for f in fns:
-                    try:
-                        listing.add((rel, f.lower(), os.stat(os.path.join(dp, f), follow_symlinks=False).st_size))
-                    except OSError:
-                        pass
-            listings.setdefault(frozenset(listing), []).append(p)
-        for same in listings.values():
+            listing = list_files(p, cancel)
+            if listing:
+                listings[frozenset(listing.items())].append(p)
+        by_content = defaultdict(list)
+        for listing, alike in listings.items():
+            for p in alike if len(alike) > 1 else ():
+                content = folder_print(p, dict(listing), cancel)
+                if content:
+                    by_content[(listing, content)].append(p)
+        for same in by_content.values():
             if len(same) > 1:
                 groups.append({"size": size, "files": files, "paths": same,
                                "sync": [sync_label(info, p) for p in same]})
@@ -1500,7 +1608,7 @@ def build_data(cls, scanner, info, usage, drive, seconds, dedupe_saved, dupes, d
             "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "seconds": round(seconds),
             "files": scanner.files, "folders": scanner.dirs, "denied": len(scanner.denied), "admin": info.admin,
             "cloud": cls.tree.cloud, "hardlinks": dedupe_saved, "restorePoints": restore,
-            "cluster": scanner.cluster,
+            "cluster": scanner.cluster, "storeAppsKnown": info.packages_known,
             "syncRoots": [[p, prov] for p, prov in info.sync_roots if p.lower().startswith(drive.lower())],
         },
         "items": items,
@@ -1528,7 +1636,8 @@ def uninstallers(info):
 def write_report(data, out_dir, drive):
     with open(TEMPLATE, encoding="utf-8") as f:
         template = f.read()
-    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    # written with \\u escapes: a file name may hold half a character, which can't be saved any other way
+    payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     html = template.replace("__REPORT_TITLE__", "Disk report – %s" % drive).replace("__REPORT_DATA__", payload)
     os.makedirs(out_dir, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M")
@@ -1548,21 +1657,30 @@ def run(drive, progress=None, cancel=None):
 
     progress(stage, text, scanner) is called when a step starts (with its text) and about twice a
     second while the drive is walked (with the scanner, to read .files, .dirs and .counted). Without
-    it, the steps are printed. Setting the cancel event stops the scan with Cancelled.
+    it, the steps are printed. Setting the cancel event stops the scan with Cancelled; unplugging the drive stops it
+    with DriveGone, whatever the scan was doing then.
     """
+    try:
+        return _run(drive, progress, cancel)
+    except Exception as e:
+        if not isinstance(e, Cancelled) and not os.path.isdir(drive + "\\"):
+            raise DriveGone(drive) from e
+        raise
+
+
+def _run(drive, progress, cancel):
     started = time.time()
     root = drive + "\\"
 
     def step(stage, text):
-        if cancel is not None and cancel.is_set():
-            raise Cancelled()
+        stop_if(cancel)
         if progress is None:
             say("  " + text)
         else:
             progress(stage, text, None)
 
     tokens = path_tokens(drive)
-    info = SysInfo(drive, tokens)
+    info = SysInfo(drive, tokens, cancel)
     step("apps", "Reading the list of installed apps...")
     info.load()
     step("apps", "%d installed programs, %d Store apps" % (len(info.uninstall), len(info.packages)))
@@ -1571,7 +1689,7 @@ def run(drive, progress=None, cancel=None):
     stat_roots = [tokens[t] for t in ("%DOCUMENTS%", "%DESKTOP%", "%DOWNLOADS%", "%PICTURES%", "%VIDEOS%", "%MUSIC%")
                   if tokens.get(t)]
     walk_progress = (lambda s: progress("scan", None, s)) if progress is not None else None
-    scanner = Scanner(cluster_size(root), stat_roots, tokens["%WIN%"], walk_progress, cancel)
+    scanner = Scanner(cluster_size(root), stat_roots, tokens["%WIN%"], walk_progress, cancel, root)
     tree = Node(drive)
     if progress is not None:
         progress("scan", "Scanning the drive...", scanner)
@@ -1586,6 +1704,8 @@ def run(drive, progress=None, cancel=None):
     store = [p["l"].rstrip("\\") for p in info.packages if (p.get("l") or "").lower().startswith(windows_apps + "\\")]
     if not windows_apps.startswith(drive.lower() + "\\"):
         store = []   # Store apps are on the Windows drive, and this scan is of another one
+    elif windows_apps not in {d.lower() for d in scanner.denied}:
+        store = []   # an administrator can list their folder, so they're all counted already
     if store:
         step("store", "Measuring %d Store apps..." % len(store))
         scanner.quiet = True
@@ -1598,7 +1718,10 @@ def run(drive, progress=None, cancel=None):
     add_details(cls, scanner, info)
     step("dupes", "Looking for duplicate files...")
     dupes = find_duplicates(cls, scanner, info)
-    dup_folders = find_duplicate_folders(cls, info)
+    dup_folders = find_duplicate_folders(cls, info, cancel)
+    stop_if(cancel)
+    if not os.path.isdir(root):
+        raise DriveGone(drive)
 
     data = build_data(cls, scanner, info, (usage.total, usage.used, usage.free), drive, time.time() - started,
                       saved, dupes, dup_folders)
@@ -1625,10 +1748,14 @@ def main():
         return 1
     started = time.time()
     say("Disk report for %s%s" % (root, " (administrator)" if is_admin() else ""))
-    data = run(drive)
+    try:
+        data = run(drive)
+    except DriveGone:
+        say("Drive %s was disconnected during the scan, so there is no report. Connect it and try again." % drive)
+        return 1
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1)
+            json.dump(data, f, indent=1)
         if not os.path.exists(TEMPLATE):
             say("Saved %s" % args.json)
             return 0

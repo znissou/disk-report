@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ctypes
 import datetime as dt
+import errno
 import hashlib
 import hmac
 import json
@@ -23,6 +24,7 @@ import time
 import traceback
 import uuid
 import winreg
+from ctypes import wintypes
 
 import actions
 import catalog as K
@@ -51,11 +53,20 @@ UNREPORTED = 3       # ... and when its results folder was swapped for a link wh
 # ------------------------------------------------------------------------------------------------ files
 
 def write_json(path, data):
+    """Save data as JSON, whole or not at all. It's written with \\u escapes: the name of a file on the drive may hold
+    half a character (an emoji cut in two), which can't be saved any other way."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     temp = path + ".part"
-    with open(temp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    os.replace(temp, path)
+    try:
+        with open(temp, "w", encoding="utf-8") as f:
+            json.dump(data, f, separators=(",", ":"))
+        os.replace(temp, path)
+    except BaseException:
+        try:
+            os.remove(temp)
+        except OSError:
+            pass
+        raise
 
 
 def read_json(path, default=None):
@@ -80,14 +91,51 @@ def log_error(where):
         pass
 
 
+_unsaved_settings = {}     # what couldn't be saved, kept for as long as the app runs
+
+
 def settings():
-    return read_json(SETTINGS_FILE, {}) or {}
+    saved = read_json(SETTINGS_FILE, {})
+    return dict(saved if isinstance(saved, dict) else {}, **_unsaved_settings)
 
 
 def save_setting(**values):
-    current = settings()
-    current.update(values)
-    write_json(SETTINGS_FILE, current)
+    """Remember a choice. On a full drive (why people open this app) it's only remembered until the app closes."""
+    try:
+        write_json(SETTINGS_FILE, dict(settings(), **values))
+        _unsaved_settings.clear()
+    except OSError:
+        log_error("saving a setting")
+        _unsaved_settings.update(values)
+
+
+def clean_leftovers():
+    """Remove what an interrupted save or administrator task left in the data folder. Only called as the app starts:
+    nothing else writes there then, except a helper that may still be at work, whose files are left alone for a day."""
+    for folder, stale in ((DATA_DIR, 0), (SCANS_DIR, 0), (TEMP_DIR, 86400)):
+        try:
+            with os.scandir(folder) as entries:
+                old = [e.path for e in entries if e.is_file(follow_symlinks=False)
+                       and (e.name.endswith(".part") or folder == TEMP_DIR)
+                       and time.time() - e.stat(follow_symlinks=False).st_mtime >= stale]
+        except OSError:
+            continue
+        for path in old:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+
+def plain_error(error):
+    """An error in words the person can act on. What Python said goes to errors.log."""
+    if getattr(error, "winerror", None) in (39, 112) or getattr(error, "errno", None) == errno.ENOSPC:
+        return "The drive is full. Free some space, then try again."
+    if isinstance(error, PermissionError):
+        return "Windows didn't allow it."
+    if isinstance(error, OSError) and error.strerror:
+        return "Windows said: %s" % error.strerror.rstrip(".") + "."
+    return "Something unexpected happened. The details are in %s." % ERROR_FILE
 
 
 def scan_files(drive):
@@ -100,8 +148,21 @@ def scan_files(drive):
     return sorted((n for n in names if n.startswith(prefix) and n.endswith(".json")), reverse=True)
 
 
-def save_scan(drive, data):
-    name = "%s-%s.json" % (drive.rstrip(":").upper(), dt.datetime.now().strftime("%Y-%m-%d_%H%M%S"))
+def scan_name(drive):
+    """The file name of a scan that just ended. The newest scan is the last by name, so when the clock was set back
+    since the last one, the name follows that one."""
+    prefix, form, now = drive.rstrip(":").upper() + "-", "%Y-%m-%d_%H%M%S", dt.datetime.now()
+    last = scan_files(drive)[:1]
+    if last and last[0] >= prefix + now.strftime(form) + ".json":
+        try:
+            now = dt.datetime.strptime(last[0][len(prefix):-len(".json")], form) + dt.timedelta(seconds=1)
+        except (ValueError, OverflowError):
+            pass
+    return prefix + now.strftime(form) + ".json"
+
+
+def save_scan(drive, data, name=None):
+    name = name or scan_name(drive)
     write_json(os.path.join(SCANS_DIR, name), data)
     for old in scan_files(drive)[KEEP_SCANS:]:
         try:
@@ -118,7 +179,7 @@ def log_action(record):
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(LOG_FILE, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            f.write(json.dumps(record) + "\n")
     except OSError:
         log_error("writing the action log")
     return record
@@ -162,15 +223,18 @@ def actions_for(scan_id, drive=None, since=None):
 def bin_marks(records, drive):
     """Where what Disk Report moved to the Recycle Bin is now, added to those records as "bin": {path: where}:
     "in" (still in the Recycle Bin), "restored" (back where it was), "gone" (the Recycle Bin was emptied since), or
-    "mixed" (part of it back, part gone). Moves logged by Disk Report 2.0.x name no pieces: only those of whole files
-    and folders can be followed."""
+    "mixed" (part of it back, part gone). A folder made after the move isn't the one that went: an app made it again.
+    Moves logged by Disk Report 2.0.x name no pieces: only those of whole files and folders can be followed."""
     moves = [r for r in records if r.get("kind") == "delete" and r.get("mode") == "trash"]
     if not moves:
         return records
-    held = actions.recycle_bin_items(drive)
+    # what went to the bin before the first of these moves needn't be read (an hour is plenty for a long one)
+    first = min(r.get("began") or (r.get("time") or 0) - 3600 for r in moves)
+    held = actions.recycle_bin_items(drive, since=first - 60)
     for r in moves:
         where = {}
         moved = r.get("pieces")
+        before = r.get("began") or r.get("time")
         for p in r.get("paths") or []:
             path = p.get("path")
             if not path or p.get("state") not in ("trashed", "partial"):
@@ -187,11 +251,20 @@ def bin_marks(records, drive):
             if any(actions.norm(q) in held for q in pieces):
                 where[path] = "in"
             else:
-                back = [os.path.lexists(actions.LONG + q) for q in pieces]
+                back = [is_back(q, before) for q in pieces]
                 where[path] = "restored" if all(back) else "gone" if not any(back) else "mixed"
         if where:
             r["bin"] = where
     return records
+
+
+def is_back(path, moved_at):
+    """Whether what was moved to the Recycle Bin is where it was again: restoring keeps the date it was created."""
+    try:
+        made = os.stat(actions.LONG + path, follow_symlinks=False).st_ctime
+    except OSError:
+        return False
+    return moved_at is None or made <= moved_at
 
 
 def installed_programs(drive, tokens):
@@ -238,6 +311,60 @@ def windows_dark():
         return False
 
 
+def find_window():
+    """Disk Report's window, or None: by its title, and by the kind of window it is, as a File Explorer window showing
+    a folder called "Disk Report" has the same title."""
+    user32 = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def look(hwnd, _):
+        text = ctypes.create_unicode_buffer(64)
+        user32.GetWindowTextW(wintypes.HWND(hwnd), text, 64)
+        if text.value == APP_NAME:
+            user32.GetClassNameW(wintypes.HWND(hwnd), text, 64)
+            if text.value.startswith("WindowsForms"):
+                found.append(hwnd)
+        return not found
+
+    user32.EnumWindows(look, 0)
+    return found[0] if found else None
+
+
+class WINDOWPLACEMENT(ctypes.Structure):
+    _fields_ = [("length", wintypes.UINT), ("flags", wintypes.UINT), ("showCmd", wintypes.UINT),
+                ("ptMinPosition", wintypes.POINT), ("ptMaxPosition", wintypes.POINT),
+                ("rcNormalPosition", wintypes.RECT)]
+
+
+def window_size(hwnd):
+    """{"width", "height", "maximized"} of a window, as if it weren't maximized or minimized, at 100 % scaling."""
+    user32 = ctypes.windll.user32
+    place = WINDOWPLACEMENT(length=ctypes.sizeof(WINDOWPLACEMENT))
+    if not hwnd or not user32.GetWindowPlacement(wintypes.HWND(hwnd), ctypes.byref(place)):
+        return None
+    scale = (user32.GetDpiForWindow(wintypes.HWND(hwnd)) or 96) / 96
+    r = place.rcNormalPosition
+    return {"width": round((r.right - r.left) / scale), "height": round((r.bottom - r.top) / scale),
+            "maximized": place.showCmd == 3 or (place.showCmd == 2 and bool(place.flags & 2))}
+
+
+WINDOW = (1240, 900)       # the first time
+SMALLEST = (760, 560)
+
+
+def opening_size():
+    """The size the window had when it was last closed, if it still fits this screen."""
+    saved = settings().get("window")
+    try:
+        width, height = int(saved["width"]), int(saved["height"])
+    except (KeyError, TypeError, ValueError):
+        return {"width": WINDOW[0], "height": WINDOW[1], "maximized": False}
+    screen = [ctypes.windll.user32.GetSystemMetrics(i) for i in (0, 1)]
+    return {"width": max(SMALLEST[0], min(width, screen[0] or width)),
+            "height": max(SMALLEST[1], min(height, screen[1] or height)), "maximized": bool(saved.get("maximized"))}
+
+
 def already_open():
     """Take the app's mutex for as long as this process lives. When another Disk Report window already has
     it, bring that window back instead and answer True."""
@@ -246,10 +373,11 @@ def already_open():
     already_open.handle = kernel32.CreateMutexW(None, False, MUTEX)   # kept: closing it would release it
     if ctypes.get_last_error() != 183:                                   # ERROR_ALREADY_EXISTS
         return False
-    hwnd = ctypes.windll.user32.FindWindowW(None, APP_NAME)
+    hwnd = find_window()
     if hwnd:
-        ctypes.windll.user32.ShowWindow(hwnd, 9)                         # SW_RESTORE
-        ctypes.windll.user32.SetForegroundWindow(hwnd)
+        if ctypes.windll.user32.IsIconic(wintypes.HWND(hwnd)):
+            ctypes.windll.user32.ShowWindow(wintypes.HWND(hwnd), 9)      # SW_RESTORE: it would also un-maximize it
+        ctypes.windll.user32.SetForegroundWindow(wintypes.HWND(hwnd))
     return True
 
 
@@ -290,12 +418,14 @@ def explain_missing_webview2(ask=None, open_link=None):
 
 def scan_error(error):
     """What to tell the person when a scan fails."""
+    if isinstance(error, engine.DriveGone):
+        return "Drive %s was disconnected during the scan, so nothing was saved. Connect it and scan again." % error
     own = getattr(sys, "_MEIPASS", None)
     missing = getattr(error, "filename", None)
     if own and (isinstance(error, ImportError) or (isinstance(error, FileNotFoundError) and missing and
                                                    os.path.normcase(str(missing)).startswith(os.path.normcase(own)))):
         return "Some of Disk Report's own files are missing, so it can't scan. Reinstall Disk Report to fix this."
-    return "The scan stopped: %s" % error
+    return "The scan stopped. " + plain_error(error)
 
 
 def own_folders():
@@ -381,11 +511,13 @@ def marks(verdicts, mode):
 # ------------------------------------------------------------------------------------------------ the app's API
 
 class Loaded:
-    """A saved scan, with the guard that decides what may be deleted from it."""
+    """A scan, with the guard that decides what may be deleted from it. `saved` is False for one that couldn't be
+    written to the data folder: it's shown all the same, until the app closes."""
 
-    def __init__(self, scan_id, data):
+    def __init__(self, scan_id, data, saved=True):
         self.id = scan_id
         self.data = data
+        self.saved = saved
         drive = data["meta"]["drive"]
         self.tokens = engine.path_tokens(drive)
         self.guard = actions.Guard(data, self.tokens, own_folders(),
@@ -408,7 +540,7 @@ class Tasks:
                 task["result"] = work(task)
             except Exception as e:   # reported to the page; details go to errors.log
                 log_error("task")
-                task["result"] = {"ok": False, "error": "Something went wrong: %s" % e}
+                task["result"] = {"ok": False, "error": plain_error(e)}
             finally:
                 task["done"] = True
 
@@ -438,13 +570,23 @@ class Api:
         self._window = None
         self._lock = threading.Lock()
         self._loaded = {}
+        self._damaged = set()
         self._tasks = Tasks()
         self._scan = {"running": False}
         self._cancel = None
         self._closing = False
+        self._asked = False
 
     # -- state
     def state(self, drive=None):
+        """Everything the page shows, or {"error"}."""
+        try:
+            return self._state(drive)
+        except Exception as e:
+            log_error("opening the report")
+            return {"error": plain_error(e)}
+
+    def _state(self, drive):
         drives = fixed_drives()
         letters = [d["drive"] for d in drives]
         drive = engine.normalize_drive(drive or settings().get("drive") or os.environ.get("SystemDrive", "C:"))
@@ -456,6 +598,7 @@ class Api:
         return {
             "version": engine.VERSION, "drives": drives, "drive": drive, "usage": usage(drive),
             "scan": loaded.data if loaded else None, "scanId": loaded.id if loaded else None,
+            "unsaved": bool(loaded and not loaded.saved),
             "done": self.done(drive) if loaded else [],
             "protected": sorted(loaded.guard.never) if loaded else [],
             "locked": sorted(loaded.guard.locked) if loaded else [],
@@ -464,40 +607,57 @@ class Api:
             "scanning": self.scan_status(),
         }
 
+    def now(self, drive):
+        """What may have changed since the page last asked: it does when it's shown again, so a restore from the
+        Recycle Bin (or the bin emptied in Windows) shows at once, and so does the free space."""
+        return {"done": self.done(drive), "usage": usage(engine.normalize_drive(drive))}
+
     def done(self, drive):
-        """What was done since the drive's scan, with where each move to the Recycle Bin is now. The page asks again
-        when it's shown again, so a restore from the Recycle Bin (or the bin emptied in Windows) shows at once."""
+        """What was done since the drive's scan, with where each move to the Recycle Bin is now."""
         loaded = self._get(engine.normalize_drive(drive))
         if loaded is None:
             return []
         meta = loaded.data["meta"]
         return bin_marks(actions_for(loaded.id, meta["drive"], scan_started(meta)), meta["drive"])
 
-    def usage(self, drive):
-        return usage(engine.normalize_drive(drive))
-
     def set_theme(self, theme):
+        """'light', 'dark', or anything else to follow Windows."""
         save_setting(theme=theme if theme in ("light", "dark") else None)
         return True
 
     def _get(self, drive):
-        files = scan_files(drive)
-        if not files:
-            return None
+        """The drive's newest scan: the one just made if it couldn't be saved, or the newest file that can be read."""
         loaded = self._loaded.get(drive)
-        if loaded is None or loaded.id != files[0]:
-            data = read_json(os.path.join(SCANS_DIR, files[0]))
-            if not data or "meta" not in data:
-                return None
-            loaded = self._loaded[drive] = Loaded(files[0], data)
-        return loaded
+        if loaded is not None and not loaded.saved:
+            return loaded
+        for name in scan_files(drive):
+            if loaded is not None and loaded.id == name:
+                return loaded
+            if name in self._damaged:
+                continue
+            data = read_json(os.path.join(SCANS_DIR, name))
+            if isinstance(data, dict) and isinstance(data.get("items"), list) and "drive" in (data.get("meta") or {}):
+                self._loaded[drive] = Loaded(name, data)
+                return self._loaded[drive]
+            self._damaged.add(name)        # don't read it again each time
+        return None
+
+    def _keep(self, drive, loaded):
+        """Try again to save a scan that couldn't be: deleting something may have made room for it. True once saved."""
+        if not loaded.saved:
+            try:
+                save_scan(drive, loaded.data, loaded.id)
+                loaded.saved = True
+            except OSError:
+                log_error("saving the scan")
+        return loaded.saved
 
     def _hwnd(self):
         """The window's handle, so that Windows' own dialogs (progress, administrator prompt) open on top of it."""
         try:
             return int(self._window.native.Handle.ToInt64())
         except Exception:   # read from another thread or not shown yet: find it by its title instead
-            return ctypes.windll.user32.FindWindowW(None, APP_NAME) or None
+            return find_window()
 
     # -- scanning
     def scan(self, drive):
@@ -530,7 +690,11 @@ class Api:
 
         try:
             data = engine.run(drive, progress=progress, cancel=cancel)
-            result = {"finished": True, "scanId": save_scan(drive, data)}
+            name = scan_name(drive)
+            loaded = Loaded(name, data, saved=False)     # shown from memory if it can't be saved
+            self._keep(drive, loaded)
+            self._loaded[drive] = loaded
+            result = {"finished": True, "scanId": name, "unsaved": not loaded.saved}
         except engine.Cancelled:
             result = {"cancelled": True}
         except Exception as e:
@@ -549,6 +713,8 @@ class Api:
     def cancel_scan(self):
         if self._cancel is not None:
             self._cancel.set()
+            with self._lock:
+                self._scan["cancelling"] = bool(self._scan.get("running"))
         return True
 
     # -- looking
@@ -566,13 +732,15 @@ class Api:
         except OSError as e:
             if getattr(e, "winerror", None) == actions.CANCELLED_BY_USER:
                 return {"ok": False, "cancelled": True}
-            return {"ok": False, "error": str(e)}
+            return {"ok": False, "error": plain_error(e)}
         return {"ok": True}
 
     # -- deleting
-    def check(self, drive, paths, contents=False):
+    def check(self, drive, paths, contents=False, copies=()):
         """Before the confirmation: may these be deleted, and what else the report lists inside them: what goes with
-        them (also), and what stays (leave: listed on its own with a more careful label; keep: needed)."""
+        them (also), and what stays (leave: listed on its own with a more careful label; keep: needed). For an extra
+        copy, `copies` are the others: the answer's "copies" are those still on the drive. "bin" is False where deleting
+        can only be permanent."""
         loaded = self._get(engine.normalize_drive(drive))
         if loaded is None:
             return {"ok": False, "reason": "Scan the drive first."}
@@ -591,7 +759,9 @@ class Api:
                 missing.append(p)
         sync = sorted({prov for p in paths for root, prov in loaded.data["meta"].get("syncRoots") or []
                        if actions.inside(actions.norm(p), actions.norm(root))})
-        out = {"ok": True, "missing": missing, "sync": sync}
+        out = {"ok": True, "missing": missing, "sync": sync,
+               "bin": actions.has_recycle_bin(engine.normalize_drive(drive)),
+               "copies": [p for p in clean_paths(copies or ()) if os.path.lexists(actions.LONG + p)]}
         for how, items in found.items():
             entries = sorted(items.values(), key=lambda e: -(e["size"] or 0))
             out[how], out[how + "Count"] = entries[:5], len(entries)
@@ -617,28 +787,38 @@ class Api:
         cluster = loaded.data["meta"].get("cluster") or 4096
 
         def work(task):
+            on = loaded.data["meta"]["drive"]
             if mode == "trash":
-                record = self._to_recycle_bin(verdicts, contents)
+                record = self._to_recycle_bin(on, verdicts, contents)
             else:
                 record = self._delete_for_good(verdicts, contents, cluster, task)
-            record.update(marks(verdicts, mode), kind="delete", mode=mode, contents=contents,
-                          drive=loaded.data["meta"]["drive"], scan=loaded.id)
+                self._keep(on, loaded)
+            record.update(marks(verdicts, mode), kind="delete", mode=mode, contents=contents, drive=on, scan=loaded.id)
             return dict(log_action(record), ok=True, usage=usage(loaded.data["meta"]["drive"]))
 
         return {"ok": True, "task": self._tasks.start(work)}
 
-    def _to_recycle_bin(self, verdicts, contents):
+    def _to_recycle_bin(self, drive, verdicts, contents):
         """Everything confirmed goes to the Recycle Bin in one go: one progress window, whose Cancel stops it all."""
-        pieces, kept, left = {}, 0, 0
+        pieces, kept, left, began = {}, 0, 0, time.time()
         for p, verdict in verdicts:
             pieces[p], k, n = parts_to_recycle(p, verdict["keep"], verdict["leave"], contents)
             kept, left = kept + k, left + n
         result = actions.recycle([q for found in pieces.values() for q in found], self._hwnd())
         # what really went to the Recycle Bin, so the page can tell later whether it was restored from there
         moved = [q for found in pieces.values() for q in found if not os.path.lexists(actions.LONG + q)]
-        record = {"freed": 0, "files": 0, "inUse": 0, "denied": 0, "kept": kept, "left": left,
+        held = actions.in_recycle_bin(moved, drive, began - 1) if moved else None
+        forever = set() if held is None else set(moved) - held       # too big for the Recycle Bin
+        states = []
+        for p, _ in verdicts:
+            state = trash_state(p, pieces[p], contents)
+            if state == "trashed" and pieces[p] and all(q in forever for q in pieces[p]):
+                state = "emptied" if os.path.lexists(actions.LONG + p) else "deleted"
+            states.append({"path": p, "state": state})
+        moved = [q for q in moved if q not in forever]
+        record = {"freed": 0, "files": 0, "inUse": 0, "denied": 0, "kept": kept, "left": left, "began": began,
                   "errors": [result["error"]] if result.get("error") else [], "cancelled": bool(result.get("cancelled")),
-                  "paths": [{"path": p, "state": trash_state(p, pieces[p], contents)} for p, _ in verdicts]}
+                  "paths": states, "forever": len(forever)}
         if len(moved) <= 500:            # a cache emptied of more pieces than that isn't followed
             record["pieces"] = moved
         return record
@@ -679,6 +859,10 @@ class Api:
             verdicts.append((p, verdict))
 
         def work(task):
+            if not self._keep(loaded.data["meta"]["drive"], loaded):   # the helper reads the scan from its file
+                return {"ok": False, "error": "This scan isn't saved because the drive is full, and deleting as "
+                                              "administrator needs it. Free some space without administrator rights "
+                                              "first, then try again."}
             os.makedirs(TEMP_DIR, exist_ok=True)
             name = uuid.uuid4().hex
             task_file = os.path.join(TEMP_DIR, name + ".json")
@@ -687,6 +871,7 @@ class Api:
             scan_file = os.path.join(SCANS_DIR, loaded.id)
             write_json(task_file, {"scan": scan_file, "scanHash": sha256(scan_file), "tokens": loaded.tokens,
                                    "own": own_folders(), "paths": list(paths), "contents": bool(contents),
+                                   "installs": loaded.guard.live_programs(), "installed": loaded.guard.still_installed(),
                                    "cluster": loaded.data["meta"].get("cluster") or 4096, "result": result_file})
             # The task file sits in a folder any program of yours can write to: the helper only acts on it when it
             # still has the fingerprint taken here, which reaches it on its command line.
@@ -835,7 +1020,7 @@ class Api:
         except OSError as e:
             if getattr(e, "winerror", None) == actions.CANCELLED_BY_USER:
                 return {"ok": False, "cancelled": True}
-            return {"ok": False, "error": str(e)}
+            return {"ok": False, "error": plain_error(e)}
         log_action({"kind": "command", "command": command, "scan": None})
         return {"ok": True}
 
@@ -843,15 +1028,44 @@ class Api:
     def _on_closing(self):   # with an underscore, so the page can't call it: pywebview offers it public methods
         """The window's close button. While something is being deleted or uninstalled, the window stays until it's
         done (a permanent delete stops at once, so does waiting for an uninstaller), so that what happened is in the
-        log; then it closes by itself. Clicking close again closes at once."""
+        log; then it closes by itself. During a scan the page asks first: closing loses it. Clicking close again
+        closes at once."""
+        self._remember_window()
         busy = self._tasks.running()
-        if not busy or self._closing:
+        if self._closing:
+            return True
+        if not busy:
+            if self._scan.get("running") and not self._asked:
+                self._asked = True
+                threading.Thread(target=self._ask_to_close, daemon=True).start()
+                return False
+            self.cancel_scan()
             return True
         self._closing = True
         for task in busy:
             task["stop"] = True
         threading.Thread(target=self._close_when_done, daemon=True).start()
         return False
+
+    def _remember_window(self):
+        size = window_size(self._hwnd())
+        if size and size != settings().get("window"):
+            save_setting(window=size)
+
+    def _ask_to_close(self):
+        try:
+            self._window.run_js("askToClose()")
+        except Exception:   # the page can't ask: closing again closes at once
+            log_error("asking before closing")
+
+    def close(self, sure):
+        """The answer to askToClose(): close and lose the scan, or keep scanning."""
+        self._asked = bool(sure)
+        if sure:
+            self._closing = True
+            self.cancel_scan()
+            self._window.destroy()
+        return True
 
     def _close_when_done(self):
         try:
@@ -891,8 +1105,11 @@ def elevated(task_file, digest=""):
                        for p in task["paths"]]
         else:
             scan = json.loads(scan_raw.decode("utf-8"))
-            guard = actions.Guard(scan, task["tokens"], task["own"],
-                                  installs=lambda: installed_programs(scan["meta"]["drive"], task["tokens"]))
+            # "installs" and "installed" are what the app saw in your account: Windows may have asked for the password
+            # of another one, whose list of apps doesn't have those installed only for you
+            guard = actions.Guard(scan, task["tokens"], task["own"], known=task.get("installed") or (),
+                                  installs=lambda: installed_programs(scan["meta"]["drive"], task["tokens"]) +
+                                  [tuple(found) for found in task.get("installs") or []])
             for path in task["paths"]:
                 verdict = guard.check(path, task["contents"])
                 if not verdict["ok"]:
@@ -902,7 +1119,7 @@ def elevated(task_file, digest=""):
                                                  leave=verdict["leave"])
                 results.append(dict(result, path=path))
     finally:
-        reported = actions.write_new(task["result"], json.dumps(results, ensure_ascii=False).encode("utf-8"))
+        reported = actions.write_new(task["result"], json.dumps(results).encode("utf-8"))
     return 0 if reported else UNREPORTED
 
 
@@ -927,14 +1144,16 @@ def main():
     if webview2_missing():
         explain_missing_webview2()
         return 1
-    os.makedirs(SCANS_DIR, exist_ok=True)
+    clean_leftovers()
     try:   # its own taskbar button and icon, not Python's
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DiskReport.App")
     except (AttributeError, OSError):
         pass
     api = Api()
-    window = webview.create_window(APP_NAME, html=page(), js_api=api, width=1240, height=900, min_size=(760, 560),
-                                   text_select=True, background_color="#0d0d0d" if windows_dark() else "#f9f9f7")
+    size = opening_size()
+    window = webview.create_window(APP_NAME, html=page(), js_api=api, width=size["width"], height=size["height"],
+                                   maximized=size["maximized"], min_size=SMALLEST, text_select=True,
+                                   background_color="#0d0d0d" if windows_dark() else "#f9f9f7")
     api._window = window
     window.events.closing += api._on_closing
     webview.start(private_mode=False, storage_path=os.path.join(DATA_DIR, "webview"),

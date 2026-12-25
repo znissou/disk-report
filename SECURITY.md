@@ -17,12 +17,16 @@ says what the app is allowed to do, how to check a download, and how to report a
   feedback**, and its SmartScreen check. The command line (`py disk_report.py`) doesn't use WebView2 and has no
   network code: its report is one HTML file that loads nothing from the internet.
 - **A scan only reads.** It reads file names, sizes and dates, Windows' list of installed apps, Android emulator
-  settings files, and samples of large files when looking for duplicates.
+  settings files, and samples of the files it compares when looking for duplicates.
 - **Nothing is deleted on its own.** Every delete, uninstall or command is for one item and starts only after
   you click it and confirm.
 - **Deleting is checked twice.** Before any delete, [`actions.py`](actions.py) checks the path again against the
   scan and the rules: never Windows, Program Files, ProgramData, AppData or your user folders themselves, never
-  another account's files, never anything labelled Keep, never the folder of an app that's still installed.
+  another account's files, never anything labelled Keep, never the folder of an app that's still installed. A folder
+  that holds one of these (your Documents moved to `D:\Data`, a synced folder) is refused as well.
+- **The Recycle Bin is only offered where there is one.** Asked to recycle something on a drive whose Recycle Bin is
+  missing or turned off, Windows deletes it for good without a word. Disk Report checks first, and looks afterwards
+  whether what it moved is really there.
 - **Commands are a fixed list.** Only the exact commands in `COMMANDS`, at the end of [`catalog.py`](catalog.py),
   get a Run button. They run in a terminal window you can watch.
 - **Administrator rights are asked for, never taken.** The app runs without them. When Windows refuses to delete

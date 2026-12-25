@@ -275,22 +275,40 @@ FOF_ALLOWUNDO = 0x0040
 FOF_WANTNUKEWARNING = 0x4000
 
 
+def odd_name(path):
+    """True when a name in the path ends with a dot or a space: most of Windows drops it, and so reaches another
+    file or none at all. (The \\\\?\\ prefix used for deleting for good turns that off.)"""
+    return any(part != part.rstrip(". ") for part in path.split("\\"))
+
+
 def recycle(paths, hwnd=None):
     """Move files or folders to the Recycle Bin, all in one go: one progress window from Windows, whose Cancel
-    stops the lot, and its warning before deleting for good anything too big for the Recycle Bin. Paths of 260
-    characters or more can't go to the Recycle Bin: they're left alone and listed in "tooLong".
-    Returns {"ok", "cancelled", "error", "tooLong"}."""
+    stops the lot, and its warning before deleting for good anything too big for the Recycle Bin. Two kinds of paths
+    can't go there, so they're left alone and "error" says so: those of 260 characters or more, and those with a name
+    ending in a dot or a space, which Windows drops: asked for "notes.", it would take "notes" instead. On a drive
+    without a Recycle Bin nothing is touched. Returns {"ok", "cancelled", "error"}."""
     paths = [os.path.normpath(p) for p in paths]
     paths = [p for p in paths if os.path.lexists(LONG + p)]
+    for drive in {os.path.splitdrive(p)[0] for p in paths}:
+        if not has_recycle_bin(drive):
+            return {"ok": False, "error": "%s has no Recycle Bin, or it's turned off, so nothing was moved. Delete "
+                                          "permanently instead." % drive}
     too_long = [p for p in paths if len(p) >= 260]
-    paths = [p for p in paths if len(p) < 260]
-    out = {"ok": True}
+    odd = [p for p in paths if len(p) < 260 and odd_name(p)]
+    paths = [p for p in paths if len(p) < 260 and not odd_name(p)]
+    out, why = {"ok": True}, []
     if too_long:
-        out = {"ok": False, "tooLong": too_long, "error": "%s too long for the Recycle Bin, so %s left alone. Delete "
-               "%s permanently instead." % (("A path is", "it was", "it") if len(too_long) == 1 else
-                                           ("%d paths are" % len(too_long), "they were", "them"))}
+        why.append("%s too long for the Recycle Bin, so %s left alone. Delete %s permanently instead." % (
+            ("A path is", "it was", "it") if len(too_long) == 1 else
+            ("%d paths are" % len(too_long), "they were", "them")))
+    if odd:
+        why.append("%s with a dot or a space, which the Recycle Bin can't handle, so %s left alone. Delete %s "
+                   "permanently instead." % (("A name ends", "it was", "it") if len(odd) == 1 else
+                                             ("%d names end" % len(odd), "they were", "them")))
+    if why:
+        out = {"ok": False, "error": " ".join(why)}
     if not paths:
-        return out if too_long else {"ok": True, "missing": True}
+        return out if why else {"ok": True, "missing": True}
     buf = ctypes.create_unicode_buffer("\0".join(paths) + "\0")   # the list ends with two nulls
     op = SHFILEOPSTRUCTW(hwnd=hwnd, wFunc=FO_DELETE, pFrom=ctypes.addressof(buf),
                          fFlags=FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING)
@@ -322,42 +340,109 @@ def recycle_bin(drive):
     return {"size": info.i64Size, "items": info.i64NumItems}
 
 
-def recycle_bin_items(drive, root=None):
+def has_recycle_bin(drive):
+    """Whether what's deleted from a drive ('C:') can go to its Recycle Bin. Where there's none (a drive made with
+    subst) or it's turned off (in the Recycle Bin's properties, or by a policy), Windows deletes for good what it's
+    asked to recycle, and says nothing."""
+    if recycle_bin(drive) is None:
+        return False
+    explorer = "Software\\Microsoft\\Windows\\CurrentVersion\\"
+    volume = ctypes.create_unicode_buffer(64)
+    kernel32.GetVolumeNameForVolumeMountPointW(wintypes.LPCWSTR(drive + "\\"), volume, 64)
+    guid = volume.value.rstrip("\\").rsplit("Volume", 1)[-1]
+    off = [(winreg.HKEY_CURRENT_USER, explorer + "Policies\\Explorer", "NoRecycleFiles"),
+           (winreg.HKEY_LOCAL_MACHINE, explorer + "Policies\\Explorer", "NoRecycleFiles")]
+    if guid:
+        off.append((winreg.HKEY_CURRENT_USER, explorer + "Explorer\\BitBucket\\Volume\\" + guid, "NukeOnDelete"))
+    for root, key, name in off:
+        try:
+            with winreg.OpenKey(root, key) as opened:
+                if winreg.QueryValueEx(opened, name)[0] == 1:
+                    return False
+        except OSError:
+            pass                              # not set
+    return True
+
+
+_bin_index = {}      # what the bin's index files said: {(file, when it was written): (original path, size, deleted at)}
+
+
+def recycle_bin_items(drive, root=None, since=None):
     """What this account's part of a drive's Recycle Bin holds: {original path (normalized): (size, deleted at)}.
     Read from the bin's own index files ($I…), which keep each item's original path. An index whose item ($R…) is
-    gone is skipped: Windows can leave one behind after a restore."""
+    gone is skipped: Windows can leave one behind after a restore. Each index is read once and remembered, as it never
+    changes and a full bin holds thousands; those written before `since` (seconds since 1970) aren't read at all."""
     root = root or drive + "\\$Recycle.Bin"
-    out = {}
+    out, seen = {}, {}
+    for folder, found in _bin_folders(root):
+        for name, written in found.items():
+            if not name.startswith("$I") or "$R" + name[2:] not in found or (since and written < since):
+                continue
+            key = (folder + "\\" + name, written)
+            seen[key] = _bin_index.get(key) or _read_bin_index(key[0])
+            waited = 0
+            while seen[key] is None and waited < 20 and time.time() - written < 60:
+                time.sleep(0.05)              # just written: Windows still holds it for a moment
+                waited += 1
+                seen[key] = _read_bin_index(key[0])
+            if seen[key]:
+                original, size, when = seen[key]
+                out[original] = (size, when)
+    for key in [k for k in _bin_index if k[0].startswith(root + "\\") and k not in seen]:
+        _bin_index.pop(key, None)             # restored or emptied since
+    _bin_index.update(seen)
+    return out
+
+
+def _bin_folders(root):
+    """(folder, {name: when it was written}) for each account's part of a Recycle Bin that may be read."""
     try:
         accounts = os.listdir(LONG + root)
     except OSError:
-        return out
+        return
     for account in accounts:
         folder = root + "\\" + account
         try:
-            names = os.listdir(LONG + folder)
+            with os.scandir(LONG + folder) as entries:
+                yield folder, {e.name: e.stat(follow_symlinks=False).st_mtime for e in entries}
         except OSError:
             continue                          # another account's part of the Recycle Bin
-        for name in names:
-            if not name.startswith("$I") or not os.path.lexists(LONG + folder + "\\$R" + name[2:]):
-                continue
-            try:
-                with open(LONG + folder + "\\" + name, "rb") as f:
-                    raw = f.read()
-                version, size, when = struct.unpack_from("<qqq", raw, 0)
-                if version == 2:              # Windows 10 and later: the path's length, then the path
-                    length = struct.unpack_from("<i", raw, 24)[0]
-                    original = raw[28:28 + 2 * length].decode("utf-16-le")
-                elif version == 1:            # Windows Vista to 8.1: a field of 260 characters
-                    original = raw[24:24 + 520].decode("utf-16-le")
-                else:
-                    continue
-            except (OSError, struct.error, UnicodeDecodeError):
-                continue
-            original = original.split("\0")[0]
-            if original:
-                out[norm(original)] = (size, when)
-    return out
+
+
+def in_recycle_bin(paths, drive, since, root=None):
+    """Which of these paths, moved since then, are in the Recycle Bin: Windows deletes for good what's too big for it,
+    once the person agreed to its warning. None when that can't be told."""
+    root = root or drive + "\\$Recycle.Bin"
+    if not os.path.isdir(LONG + root):
+        return set()                          # Windows makes it with the first thing it recycles: nothing was
+    if next(_bin_folders(root), None) is None:
+        return None
+    held = recycle_bin_items(drive, root, since)
+    if any(index is None and name.startswith(root + "\\") and written >= since
+           for (name, written), index in _bin_index.items()):
+        return None                           # one of them can't be read
+    inside_it = {p for p in paths if norm(p) in held}
+    # something else just went there: it may be one of these under another name
+    return inside_it if len(held) == len(inside_it) else None
+
+
+def _read_bin_index(path):
+    """(original path (normalized), size, deleted at) from one of the Recycle Bin's index files, or None."""
+    try:
+        with open(LONG + path, "rb") as f:
+            raw = f.read()
+        version, size, when = struct.unpack_from("<qqq", raw, 0)
+        if version == 2:                      # Windows 10 and later: the path's length, then the path
+            length = struct.unpack_from("<i", raw, 24)[0]
+            original = raw[28:28 + 2 * length]
+        elif version == 1:                    # Windows Vista to 8.1: a field of 260 characters
+            original = raw[24:24 + 520]
+        else:
+            return None
+        original = original.decode("utf-16-le", "surrogatepass").split("\0")[0]
+    except (OSError, struct.error, UnicodeDecodeError):
+        return None
+    return (norm(original), size, when) if original else None
 
 
 def empty_recycle_bin(drive, hwnd=None):
@@ -519,28 +604,44 @@ class ProcessTree:
         return any(name and found.get(pid, (0, ""))[1] == name for pid, name in self.known.items())
 
 
+def windows_folder():
+    """The Windows folder, asked of Windows itself: an environment variable can be changed."""
+    buf = ctypes.create_unicode_buffer(300)
+    kernel32.GetSystemWindowsDirectoryW(buf, len(buf))
+    return buf.value or r"C:\Windows"
+
+
+def open_folder(path):
+    """Open a folder in File Explorer. It's Explorer that gets the path, ending with a backslash: asked to open
+    "C:\\Tools\\setup" any other way, Windows runs a "setup.exe" or "setup.bat" it finds next to that folder."""
+    subprocess.Popen('"%s\\explorer.exe" "%s\\"' % (windows_folder(), path.rstrip("\\")))
+
+
 def reveal(path):
     """Show a file or folder in File Explorer: a folder opens, a file is selected in its folder. When it no longer
     exists, the closest folder that does opens instead."""
     if os.path.isdir(path):
-        os.startfile(path)
+        open_folder(path)
         return {"ok": True}
     if os.path.exists(path):
-        subprocess.Popen('explorer.exe /select,"%s"' % path)
+        subprocess.Popen('"%s\\explorer.exe" /select,"%s"' % (windows_folder(), path))
         return {"ok": True}
     parent = os.path.dirname(path)
     while parent and not os.path.isdir(parent) and os.path.dirname(parent) != parent:
         parent = os.path.dirname(parent)
     if os.path.isdir(parent):
-        os.startfile(parent)
+        open_folder(parent)
     return {"ok": False, "missing": True, "opened": parent}
 
 
 def run_command(command, admin=False, hwnd=None):
     """Open a terminal window that runs one command and stays open, so the person sees what it does and can
-    answer its questions."""
+    answer its questions. A terminal looks for programs in its own folder first, so one with administrator rights
+    starts in Windows' folder and not in yours, where any program could have put a "powercfg.bat"."""
+    system = windows_folder() + "\\System32"
     params = "/k title Disk Report & echo ^> %s & echo. & %s" % (command, command)
-    close(start("cmd.exe", params, admin=admin, hwnd=hwnd, folder=os.path.expanduser("~")))
+    close(start(system + "\\cmd.exe", params, admin=admin, hwnd=hwnd,
+                folder=system if admin else os.path.expanduser("~")))
 
 
 def open_settings(key, hwnd=None):
@@ -557,7 +658,7 @@ def copy_text(text):
     kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
     kernel32.GlobalLock.restype = ctypes.c_void_p
     kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
-    data = (text + "\0").encode("utf-16-le")
+    data = (text + "\0").encode("utf-16-le", "surrogatepass")   # file names may hold half a character
     for _ in range(10):                       # another program may hold the clipboard for a moment
         if user32.OpenClipboard(None):
             break
@@ -609,7 +710,7 @@ def split_command(command):
         if end > 0:
             return command[1:end], command[end + 1:].strip()
         return command[1:], ""
-    m = re.match(r"(.+?\.exe)(?=\s|$)(.*)", command, re.I)
+    m = re.match(r"(.+?\.(?:exe|bat|cmd|com))(?=\s|$)(.*)", command, re.I)
     if m:
         return m.group(1), m.group(2).strip()
     program, _, rest = command.partition(" ")
@@ -691,12 +792,16 @@ class Guard:
     leave: listed on its own with a more careful label than the path's own, left alone too;
     also: the other listed things it holds, which go with it.
 
+    A folder that holds one of the places never deleted (your Documents moved to D:\\Data, a synced folder, the app's
+    own files) is refused as well; when a cache is emptied, such a place inside it is left alone.
+
     The scan may be days old. `installs`, when given, answers [(folder, program name)] for the programs Windows lists
     as installed right now: a path in one of those folders is refused (caches excepted), and those folders inside a
-    path are left alone, whatever the scan says.
+    path are left alone, whatever the scan says. `known` names app groups known to be installed: the administrator
+    helper may run under another account, whose own list of apps doesn't have yours.
     """
 
-    def __init__(self, scan, tokens, own=(), installs=None):
+    def __init__(self, scan, tokens, own=(), installs=None, known=()):
         meta = scan["meta"]
         self.drive = meta["drive"].upper()
         self.root = norm(self.drive + "\\")
@@ -712,7 +817,10 @@ class Guard:
         home = t["~"]
         self.users = norm(t["%ROOT%"] + "\\Users")
         me = norm(home)
-        self.me = me[len(self.users) + 1:].split("\\")[0] if me.startswith(self.users + "\\") else None
+        if me.startswith(self.users + "\\"):
+            self.me = me[len(self.users) + 1:].split("\\")[0]
+        else:                                   # another drive: the folder there with your account's name is yours
+            self.me = me.rsplit("\\", 1)[-1] if not me.startswith(self.root + "\\") else None
         public = t["%ROOT%"] + "\\Users\\Public"
         never = [self.drive + "\\", t["%WIN%"], t["%ROOT%"] + "\\Users", home, home + "\\AppData", t["%LOCAL%"],
                  t["%ROAMING%"], t["%LOCALLOW%"], t["%LOCAL%"] + "\\Packages", t["%LOCAL%"] + "\\Programs",
@@ -724,7 +832,8 @@ class Guard:
         never += [home + "\\" + name for name in HOME_FOLDERS] + [public + "\\" + name for name in PUBLIC_FOLDERS]
         never += [p for p, _ in meta.get("syncRoots") or []]
         never += list(own)
-        self.never = {norm(p) for p in never if p}
+        self.places = {norm(p): os.path.normpath(p) for p in never if p}
+        self.never = set(self.places)
         # every folder directly in Users (accounts, Public, Default): none is ever deleted whole
         self.never |= {key for key in self.claims if key.rsplit("\\", 1)[0] == self.users}
         # other accounts' folders: nothing inside them is deleted either, so the page offers no Delete there
@@ -733,6 +842,7 @@ class Guard:
         # where programs are installed: there, the files of an app Windows still lists only go by uninstalling it
         self.program_roots = [norm(t[k]) for k in ("%PF%", "%PF86%") if k in t] + [norm(t["%LOCAL%"] + "\\Programs")]
         self._installs = installs
+        self._known = set(known)
         self._live = None
         self._installed = {}
 
@@ -749,6 +859,8 @@ class Guard:
 
     def installed(self, group):
         """Whether an app group still has a program Windows lists as installed (unknown counts as installed)."""
+        if group in self._known:
+            return True
         found = self._installed.get(group)
         if found is not None and time.time() - found[1] < 5:
             return found[0]
@@ -760,6 +872,11 @@ class Guard:
                          else store_app_installed(e["package"], e.get("dir")) for e in entries)
         self._installed[group] = (answer, time.time())
         return answer
+
+    def places_in(self, key):
+        """The places never deleted that are inside a (normalized) folder and exist now, as they're written."""
+        return [path for place, path in self.places.items()
+                if place.startswith(key + "\\") and os.path.lexists(LONG + path)]
 
     def account(self, key):
         """The account folder a (normalized) path is in ('sara' for C:\\Users\\Sara\\...), or None."""
@@ -774,6 +891,10 @@ class Guard:
     def registered(self, group):
         """Whether an app group has programs the scan found in Windows' list, and Windows still lists one of them."""
         return bool(group and self.apps.get(group)) and self.installed(group)
+
+    def still_installed(self):
+        """The app groups of the report that Windows still lists as installed, for a helper under another account."""
+        return [group for group in self.apps if self.installed(group)]
 
     def uninstall_only(self, item, key):
         """Program files labelled Optional (the CUDA Toolkit, Nsight, the Windows SDK…) of an app Windows still
@@ -818,8 +939,12 @@ class Guard:
         if item.get("container") or safety == "keep":
             return {"ok": False, "reason": "“%s” is needed by Windows or by an app you use." % name}
         if (safety == "uninstall" and self.installed(item.get("group"))) or self.uninstall_only(item, key):
+            app = item.get("group") or name
+            if not self.apps.get(item.get("group")):
+                return {"ok": False, "reason": "“%s” belongs to an app that may still be installed. Uninstall the app "
+                                               "instead: deleting its folders by hand can break it." % name}
             return {"ok": False, "reason": "%s is still installed. Uninstall it instead: deleting its folders by "
-                                           "hand can break it." % (item.get("group") or name)}
+                                           "hand can break it." % app}
         if item.get("cat") != "cache":          # caches inside an app's folder (Steam's shader cache) may go
             for folder, program in self.live_programs():
                 if inside(key, folder):
@@ -832,13 +957,19 @@ class Guard:
         if key.rsplit("\\", 1)[0] == self.root and safety not in ("safe", "optional") and is_system(path):
             return {"ok": False, "reason": "Windows marks it as a protected operating system file, so Disk Report "
                                            "leaves it alone."}
-        return dict(self.held(key, item), ok=True)
+        places = self.places_in(key)
+        if places and not contents_only:
+            return {"ok": False, "reason": "“%s” is inside it, and Disk Report never deletes that folder. Open it and "
+                                           "delete what you don't need instead." % places[0]}
+        return dict(self.held(key, item, places), ok=True)
 
-    def held(self, key, item):
-        """What else the report lists inside `key`: what stays (keep, leave) and what goes with it (also)."""
+    def held(self, key, item, places=()):
+        """What else the report lists inside `key`: what stays (keep, leave) and what goes with it (also). `places` are
+        the ones in there that are never deleted: they stay too."""
         mine = CAUTION.get(item.get("safety"), 2)
         found = {"keep": [], "leave": [], "also": []}
         live = [(f, program) for f, program in self.live_programs() if f.startswith(key + "\\")]
+        live += [(norm(p), os.path.basename(p)) for p in places]
         for claimed, other in self.claims.items():
             if other is item or not claimed.startswith(key + "\\"):
                 continue
@@ -847,8 +978,8 @@ class Guard:
             else:
                 how = "leave" if CAUTION.get(other.get("safety"), 2) > mine else "also"
             found[how].append((claimed, other))
-        # programs Windows lists as installed in there that the scan didn't list (installed since it ran)
-        found["keep"] += [(f, {"name": program, "safety": "keep", "live": True}) for f, program in live
+        # what else stays that the scan didn't list: programs installed since it ran, and places never deleted
+        found["keep"] += [(f, {"name": held, "safety": "keep", "live": True}) for f, held in live
                           if f not in self.claims]
         stays = [c for c, _ in found["keep"] + found["leave"]]
         out = {}
@@ -858,7 +989,6 @@ class Guard:
             pairs = [(c, o) for c, o in pairs if not any(c.startswith(s + "\\") for s in outer)]
             out[how] = [c for c, _ in pairs]
             out[how + "Items"] = self.summary(pairs)
-        out["keepNames"] = [i["name"] for i in out["keepItems"]][:6]
         return out
 
     @staticmethod
