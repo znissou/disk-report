@@ -2,7 +2,7 @@
 ; Installs for the current account only (no administrator rights needed), in %LOCALAPPDATA%\Programs\Disk Report.
 
 #ifndef AppVersion
-  #define AppVersion "2.0.4"
+  #define AppVersion "2.1.0"
 #endif
 #define AppName "Disk Report"
 #define AppExe "Disk Report.exe"
@@ -48,5 +48,23 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; the app's scans, settings, action log and browser data: an uninstall leaves nothing behind
-Type: filesandordirs; Name: "{localappdata}\{#AppName}"
+; what only the app's window needs. The scans, the settings and the log are asked about below
+Type: filesandordirs; Name: "{localappdata}\{#AppName}\webview"
+Type: filesandordirs; Name: "{localappdata}\{#AppName}\temp"
+Type: dirifempty; Name: "{localappdata}\{#AppName}"
+
+[Code]
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Data: String;
+begin
+  if CurUninstallStep <> usPostUninstall then
+    exit;
+  Data := ExpandConstant('{localappdata}\{#AppName}');
+  { a silent uninstall (winget, a script) can't ask, so it keeps them }
+  if DirExists(Data) and not UninstallSilent then
+    if MsgBox('Also delete your scans, your settings and the log of what you deleted?' + #13#10#13#10 +
+              'Choose No if you plan to install Disk Report again: it will open on your latest scan. They are in ' +
+              Data, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      DelTree(Data, True, True, True);
+end;

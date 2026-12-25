@@ -24,7 +24,7 @@ confirm, Disk Report sends nothing anywhere, and it needs no administrator right
 | Name | Disk Report (the repository and the command line are `disk-report`) |
 | Runs on | Windows 10 and 11, 64-bit |
 | Price and licence | Free, [MIT](../LICENSE), open source |
-| Latest version | 2.0.4, 4 December 2026 ([what changed](../CHANGELOG.md)) |
+| Latest version | 2.1.0, 25 December 2026 ([what changed](../CHANGELOG.md)) |
 | Download | [Releases](https://github.com/znissou/disk-report/releases/latest): an installer (13 MB, for your account only, no administrator rights) or a portable zip (13 MB) |
 | Also | A command line that writes the same report as one offline HTML file, with nothing but Python installed |
 | Network | Disk Report's own code makes no connection: no account, no telemetry, no ads, no update check. The app's window is drawn by Microsoft Edge WebView2, a part of Windows that contacts Microsoft on its own when it starts ([details](../SECURITY.md)) |
@@ -32,7 +32,7 @@ confirm, Disk Report sends nothing anywhere, and it needs no administrator right
 | Interface language | English |
 | Written in | Python; the scan uses only the standard library |
 | What it knows | 369 rules for known folders and 26 cleaning commands, in one readable file, [`catalog.py`](../catalog.py) |
-| Tested | 107 automated tests, run on every change |
+| Tested | 146 automated tests, run on every change |
 | Built | By GitHub Actions from the tagged source, with checksums and a signed statement of where each file was built ([how to check](../SECURITY.md)) |
 | Author | Anis Zouaghi |
 
@@ -64,12 +64,13 @@ an [issue](https://github.com/znissou/disk-report/issues).
 
 ## What it doesn't do, said plainly
 
-- **It isn't the fastest.** It walks the folders, which needs no administrator rights but takes a couple of
+- **It isn't the fastest.** It walks the folders, which needs no administrator rights but takes a few
   minutes. Tools that read the drive's file table as administrator finish in seconds.
 - **No map of the drive.** It lists and explains; it doesn't draw a treemap.
 - **It isn't code-signed yet**, so Windows SmartScreen warns the first time it runs.
 - **Explaining folders isn't unique to it any more.** Several small tools started doing it in 2026.
 - **Windows only**, and the interface is in English only.
+- **The app lists the drives built into the PC.** USB and network drives need the command line.
 - Matching leftovers to apps is done by folder name, so the report says "probably" and asks you to check.
 
 ## What it never does
@@ -101,7 +102,7 @@ Free to use in an article. They show made-up data, not a real PC.
 1. Download `DiskReport-<version>-portable.zip` from
    [Releases](https://github.com/znissou/disk-report/releases/latest), unzip it, run `Disk Report.exe`.
 2. Click **Scan C: now**. The scan only reads.
-3. Open the **Safe to clean** list, then any item.
+3. The report opens on the **Safe to clean** list. Open any item to see what it is.
 
 To check that the file is the one published here, see [SECURITY.md](../SECURITY.md).
 

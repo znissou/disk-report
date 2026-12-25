@@ -9,11 +9,11 @@
   color-scheme: light;
   --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f3f2ee; --hover: #f0efec;
   --border: rgba(11, 11, 11, 0.10); --border-strong: rgba(11, 11, 11, 0.16);
-  --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781; --track: #e1e0d9;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #6b6963; --track: #e1e0d9;
   --c-user: #2a78d6; --c-apps: #eb6834; --c-cache: #1baf7a; --c-dev: #eda100; --c-system: #e87ba4; --c-other: #898781;
-  --on-user: #fff; --on-apps: #fff; --on-cache: #fff; --on-dev: #0b0b0b; --on-system: #fff; --on-other: #fff;
+  --on-user: #000; --on-apps: #000; --on-cache: #000; --on-dev: #000; --on-system: #000; --on-other: #000;
   --good: #0ca30c; --warning: #fab219; --good-ink: #006300; --good-bg: rgba(12, 163, 12, 0.10);
-  --danger: #c4321f; --danger-line: rgba(196, 50, 31, 0.45); --danger-bg: rgba(196, 50, 31, 0.07);
+  --danger: #c4321f; --danger-line: rgba(196, 50, 31, 0.45); --danger-bg: rgba(196, 50, 31, 0.07); --on-danger: #fff;
   --code: #efeee9; --focus: #2a78d6; --link: #256abf;
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04);
 }
@@ -22,11 +22,11 @@
     color-scheme: dark;
     --page: #0d0d0d; --surface: #1a1a19; --surface-2: #222220; --hover: #242422;
     --border: rgba(255, 255, 255, 0.10); --border-strong: rgba(255, 255, 255, 0.16);
-    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781; --track: #2c2c2a;
+    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #96948d; --track: #2c2c2a;
     --c-user: #3987e5; --c-apps: #d95926; --c-cache: #199e70; --c-dev: #c98500; --c-system: #d55181; --c-other: #6f6e69;
-    --on-dev: #fff;
+    --on-other: #fff;
     --good-ink: #0ca30c; --good-bg: rgba(12, 163, 12, 0.16);
-    --danger: #ff7b6b; --danger-line: rgba(255, 123, 107, 0.5); --danger-bg: rgba(255, 123, 107, 0.10);
+    --danger: #ff7b6b; --danger-line: rgba(255, 123, 107, 0.5); --danger-bg: rgba(255, 123, 107, 0.10); --on-danger: #0b0b0b;
     --code: #262624; --focus: #6da7ec; --link: #6da7ec;
     --shadow: none;
   }
@@ -35,11 +35,11 @@
   color-scheme: dark;
   --page: #0d0d0d; --surface: #1a1a19; --surface-2: #222220; --hover: #242422;
   --border: rgba(255, 255, 255, 0.10); --border-strong: rgba(255, 255, 255, 0.16);
-  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781; --track: #2c2c2a;
+  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #96948d; --track: #2c2c2a;
   --c-user: #3987e5; --c-apps: #d95926; --c-cache: #199e70; --c-dev: #c98500; --c-system: #d55181; --c-other: #6f6e69;
-  --on-dev: #fff;
+  --on-other: #fff;
   --good-ink: #0ca30c; --good-bg: rgba(12, 163, 12, 0.16);
-  --danger: #ff7b6b; --danger-line: rgba(255, 123, 107, 0.5); --danger-bg: rgba(255, 123, 107, 0.10);
+  --danger: #ff7b6b; --danger-line: rgba(255, 123, 107, 0.5); --danger-bg: rgba(255, 123, 107, 0.10); --on-danger: #0b0b0b;
   --code: #262624; --focus: #6da7ec; --link: #6da7ec;
   --shadow: none;
 }
@@ -60,9 +60,6 @@ button { font: inherit; color: inherit; }
 .eyebrow { font-size: 12px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; font-weight: 600; }
 h1 { font-size: 22px; line-height: 1.25; margin: 2px 0 2px; font-weight: 650; }
 .meta { color: var(--ink-2); font-size: 13px; }
-.ghost { background: transparent; border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 10px;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
-.ghost:hover { background: var(--hover); }
 .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .hero { margin: 22px 0 14px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
 .hero-num { font-size: 52px; line-height: 1; font-weight: 650; letter-spacing: -.02em; }
@@ -76,13 +73,15 @@ h1 { font-size: 22px; line-height: 1.25; margin: 2px 0 2px; font-weight: 650; }
 
 /* the drive bar: one whole split into parts */
 .segbar { display: flex; gap: 2px; height: 28px; margin-top: 6px; }
-.seg { position: relative; height: 28px; border-radius: 4px; min-width: 3px; display: flex; align-items: center;
-  padding: 0 8px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: default; }
+.seg { position: relative; height: 100%; border: 0; border-radius: 4px; min-width: 3px; display: flex; align-items: center;
+  padding: 0 8px; font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: default; }
+button.seg { cursor: pointer; }
 .seg .lbl { pointer-events: none; }
 .seg.free { background: var(--track); color: var(--ink-2); font-weight: 500; }
 .legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px;
   color: var(--ink-2); font-size: 13px; }
 .legend li { display: inline-flex; align-items: center; gap: 7px; }
+.legend small { font-size: 12px; color: var(--muted); }
 .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
 .tip { position: fixed; z-index: 20; background: var(--surface); color: var(--ink); border: 1px solid var(--border-strong);
   border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 24px rgba(0, 0, 0, .12);
@@ -129,11 +128,17 @@ main { margin-top: 20px; }
 /* stat tiles */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
 @media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
-  box-shadow: var(--shadow); }
+.tile { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px 16px;
+  box-shadow: var(--shadow); text-align: left; min-width: 0; }
+button.tile { cursor: pointer; }
+button.tile:hover { background: var(--hover); }
+.tile[aria-pressed="true"] { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
+.tile[data-list="optional"][aria-pressed="true"] { border-color: var(--warning); box-shadow: inset 0 0 0 1px var(--warning); }
 .tile .label { display: flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 13px; }
 .tile .value { font-size: 26px; font-weight: 650; margin-top: 4px; line-height: 1.15; }
 .tile .hint { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.tile .short { display: none; }
+button.tile .hint u { text-decoration-color: var(--border-strong); text-underline-offset: 2px; }
 
 /* category table (the bar's table view) */
 .cats { width: 100%; }
@@ -159,7 +164,19 @@ main { margin-top: 20px; }
 .row:last-child { border-bottom: 0; }
 .row-head { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 112px; gap: 12px; align-items: center;
   width: 100%; padding: 10px 18px 10px 14px; border: 0; background: transparent; text-align: left; cursor: pointer; }
-.row-head:hover { background: var(--hover); }
+.row-head:hover, .row-line:hover { background: var(--hover); }
+.row-line:hover .row-head { background: none; }
+/* in the app, a row that can be acted on has its button next to it: chevron, name, label, size | button */
+.row-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.row-line .row-act { padding-right: 14px; display: flex; justify-content: flex-end; }
+.row-line .row-act.wide { width: 116px; }
+.row-line .row-act.slim { width: 44px; }
+.row-line .row-act .ib { width: 28px; height: 28px; }
+.row-head.plain { grid-template-columns: 18px minmax(0, 1fr) 112px; }
+.needs { margin: 0 18px 14px 44px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface-2); display: grid; gap: 8px; }
+.needs p { margin: 0; overflow-wrap: anywhere; }
+.dup .needs { margin: 6px 0 4px; flex: 1 1 100%; }
 .chev { color: var(--muted); transition: transform .15s; display: inline-flex; }
 .row-head[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .row-name { font-weight: 600; overflow-wrap: anywhere; }
@@ -172,6 +189,8 @@ main { margin-top: 20px; }
 @media (max-width: 640px) {
   .row-head { grid-template-columns: 18px minmax(0, 1fr) 84px; padding-right: 14px; }
   .row-head .badge-cell { grid-column: 2; grid-row: 2; justify-self: start; }
+  .row-head.plain { grid-template-columns: 18px minmax(0, 1fr) 84px; }
+  .needs { margin-left: 18px; }
 }
 .nested { background: var(--surface-2); border-top: 1px solid var(--border); }
 .nested .row-head { padding-left: 30px; }
@@ -226,8 +245,6 @@ code { font: 12.5px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; back
 .more:hover { background: var(--hover); }
 .small-line { padding: 10px 18px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); }
 .empty { padding: 22px 18px; color: var(--ink-2); }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-@media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
 .badge-help { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 18px;
   padding: 4px 18px 18px; }
 .badge-help div { color: var(--ink-2); font-size: 13px; }
@@ -237,7 +254,8 @@ code { font: 12.5px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; back
 .dup-head b { font-weight: 600; }
 .dup-head span { color: var(--ink-2); font-size: 13px; }
 .dup ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-.dup li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.dup li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dup li .path { flex: 1 1 260px; min-width: 0; }
 .foot { margin-top: 28px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .foot p { margin: 0 0 4px; }
 
@@ -252,7 +270,7 @@ code { font: 12.5px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; back
 .btn.primary:hover { background: var(--ink); opacity: .88; }
 .btn.danger { color: var(--danger); border-color: var(--danger-line); }
 .btn.danger:hover { background: var(--danger-bg); }
-.btn.danger.solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.danger.solid { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 .btn.danger.solid:hover { background: var(--danger); opacity: .9; }
 select.drive { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--border-strong);
   border-radius: 8px; padding: 5px 8px; cursor: pointer; }
@@ -316,8 +334,36 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .38); }
 .toast.good { border-left-color: var(--good); }
 .toast.bad { border-left-color: var(--danger); }
 .toast.wait { border-left-color: var(--c-user); }
-.toast .grow { flex: 1 1 auto; min-width: 0; }
+.toast .grow { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .toast .acts { margin-top: 8px; }
+
+/* small windows: the header shrinks to a few lines, so that the first results are on the first screen */
+@media (max-width: 700px), (max-height: 560px) {
+  .page { padding: 12px 16px 32px; }
+  .eyebrow, .legend, .tile .hint, .tab .sw, .tab small, .tile .long { display: none; }
+  .tile .short { display: inline; }
+  .mast-row { align-items: center; gap: 8px 12px; }
+  h1 { font-size: 16px; margin: 0; }
+  .meta { font-size: 12px; }
+  .hero { margin: 8px 0 6px; gap: 2px 10px; }
+  .hero-num { font-size: 24px; }
+  .hero-sub { font-size: 13px; }
+  .segbar { height: 10px; margin-top: 4px; }
+  .seg { padding: 0; }
+  .seg .lbl { display: none !important; }
+  .banner { margin-top: 10px; }
+  .bar-row { margin-top: 6px; padding: 6px 4px; gap: 6px; }
+  .tab { padding: 4px 8px; }
+  .search input { padding-top: 5px; padding-bottom: 5px; }
+  main { margin-top: 10px; }
+  .tiles { gap: 8px; margin-bottom: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tile { padding: 7px 10px; }
+  .tile .label { font-size: 12px; gap: 5px; }
+  .tile .value { font-size: 18px; margin-top: 0; }
+  .card-head { padding: 10px 16px 8px; }
+  .card { margin-bottom: 12px; }
+}
+@media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 </head>
 <body>
@@ -329,10 +375,11 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .38); }
         <h1 id="title"></h1>
         <div class="meta" id="meta"></div>
       </div>
-      <div class="tools" id="tools"><button id="theme" class="ghost" type="button"></button></div>
+      <div class="tools" id="tools"><select id="theme" class="drive" aria-label="Theme" title="Theme">
+        <option value="">Theme: Windows</option><option value="light">Theme: Light</option><option value="dark">Theme: Dark</option></select></div>
     </div>
     <div class="hero"><div class="hero-num" id="hero-num"></div><div class="hero-sub" id="hero-sub"></div><div id="hero-note"></div></div>
-    <div class="segbar" id="segbar" role="img"></div>
+    <div class="segbar" id="segbar" role="group"></div>
     <ul class="legend" id="legend"></ul>
   </header>
   <div class="banner" id="banner" hidden></div>
@@ -356,7 +403,10 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .38); }
 // the app for the latest scan instead, and gets buttons to act on what it shows.
 const EMBEDDED = JSON.parse(document.getElementById("report-data").textContent);
 let DATA = null, M = null, ITEMS = [], BY_ID = new Map();
-let segTotals = {}, actionable = [], safeItems = [], optionalItems = [], dupWasted = 0;
+let segTotals = {}, usedLeft = 0, actionable = [], safeItems = [], optionalItems = [], dupWasted = 0;
+let OWNER = new Map();        // lower-case path -> the item it belongs to, for the folders the report lists
+let SIZES = new Map();        // lower-case path -> its size at the scan, for every file and folder shown
+let LEFT = new Map();         // item id -> what's left of it, once something of it was deleted since the scan
 const GB = 1024 ** 3, MB = 1024 ** 2;
 
 const SEGS = [
@@ -397,8 +447,6 @@ const ICONS = {
   info: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".6" fill="currentColor"/></svg>',
   file: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linejoin="round" style="vertical-align:-1px" aria-label="file"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/></svg>',
   chev: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg>',
-  moon: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1Z"/></svg>',
-  sun: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/></svg>',
   folder: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4.3c0-.7.5-1.3 1.2-1.3h3.1l1.5 1.6h5.4c.7 0 1.2.5 1.2 1.2v6.3c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z"/></svg>',
   trash: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.2h11M6.2 4.2V2.8h3.6v1.4M4 4.2l.7 9.1c0 .5.4.9.9.9h4.8c.5 0 .9-.4.9-.9l.7-9.1M6.6 7v4.4M9.4 7v4.4"/></svg>',
   scan: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.4 8.6A5.5 5.5 0 1 1 11.8 4"/><path d="M13.6 1.9v2.6H11"/></svg>',
@@ -463,20 +511,94 @@ function copyText(text, btn) {
 function load(data) {
   DATA = data; M = data.meta; ITEMS = data.items;
   BY_ID = new Map(ITEMS.map(i => [i.id, i]));
-  segTotals = {};
-  for (const s of SEGS) segTotals[s.id] = 0;
-  for (const it of ITEMS) segTotals[SEG_OF[it.cat] || "other"] += it.size;
-  for (const [cat, v] of Object.entries(DATA.small || {})) segTotals[SEG_OF[cat] || "other"] += v.size;
+  OWNER = new Map(); SIZES = new Map();
+  const know = (p, n) => { const key = p.toLowerCase(); if (!SIZES.has(key)) SIZES.set(key, n); };
+  for (const it of ITEMS) {
+    const base = it.paths && it.paths[0];
+    for (const p of targetsOf(it)) OWNER.set(p.toLowerCase().replace(/\\+$/, ""), it);
+    for (const [p, n] of it.parts || []) know(p, n);
+    for (const [p, n] of it.big || []) know(p, n);
+    if (base) for (const [name, n] of it.kids || []) know(base + "\\" + name, n);
+    if (targetsOf(it).length === 1) know(targetsOf(it)[0], it.raw || it.size);
+  }
+  for (const g of DATA.dupes || []) for (const c of g.copies) know(c[0], g.size);
+  for (const g of DATA.dupFolders || []) for (const p of g.paths) know(p, g.size);
   actionable = ITEMS.filter(i => !i.container && i.kind !== "hidden");
   safeItems = actionable.filter(i => i.safety === "safe").sort((a, b) => b.size - a.size);
   optionalItems = actionable.filter(i => i.safety === "optional").sort((a, b) => b.size - a.size);
-  dupWasted = (DATA.dupes || []).reduce((a, g) => a + g.size * (g.copies.length - 1), 0)
-    + (DATA.dupFolders || []).reduce((a, g) => a + g.size * (g.paths.length - 1), 0);
+  settle();
 }
-const sumOf = list => list.reduce((a, i) => a + i.size, 0);
+const targetsOf = it => it.targets || it.paths || [];
+const leftOf = it => LEFT.has(it.id) ? LEFT.get(it.id) : it.size;
+const sumOf = list => list.reduce((a, i) => a + leftOf(i), 0);
+const isGone = s => !!s && s.state !== "partial" && s.state !== "left";
+const stillThere = list => list.filter(i => !isGone(itemState(i)));
+
+// What's left of each item and group, after what was deleted since the scan (the app's DONE). What went to the
+// Recycle Bin still takes its space there, so it moves to the Recycle Bin's item until the bin is emptied.
+function settle() {
+  LEFT = new Map();
+  let inBin = 0;
+  const cut = (it, n, trashed) => {
+    const was = leftOf(it), now = Math.max(0, was - n);
+    LEFT.set(it.id, now);
+    if (trashed) inBin += was - now;
+  };
+  if (APP && DONE.size) {
+    for (const it of ITEMS) {
+      const paths = targetsOf(it);
+      if (!paths.length || isRecycleBin(it)) continue;
+      const states = paths.map(pathState);
+      if (!states.some(isGone)) continue;
+      if (states.every(isGone)) { cut(it, it.size, states[0].state === "trashed"); continue; }
+      paths.forEach((p, i) => { if (isGone(states[i])) cut(it, SIZES.get(p.toLowerCase()) || 0, states[i].state === "trashed"); });
+    }
+    for (const [key, s] of DONE) {            // files and folders deleted from inside an item
+      if (/^[a-z]:\\\$recycle\.bin$/.test(key) || (OWNER.has(key) && isGone(s))) continue;
+      let up = key, it = OWNER.get(key), covered = false;
+      while (!it && !covered) {
+        const at = up.lastIndexOf("\\");
+        if (at < 0) break;
+        up = up.slice(0, at);
+        covered = isGone(DONE.get(up));       // counted with the folder it was in
+        it = OWNER.get(up);
+      }
+      if (!it || covered || isGone(itemState(it))) continue;
+      if (isGone(s)) cut(it, SIZES.get(key) || s.freed || 0, s.state === "trashed");
+      else if (s.state === "partial") cut(it, s.freed || 0, false);
+    }
+  }
+  const bin = ITEMS.find(isRecycleBin);
+  if (bin && APP) LEFT.set(bin.id, inBin + (BIN_EMPTIED ? 0 : bin.size));
+  segTotals = {};
+  for (const s of SEGS) segTotals[s.id] = 0;
+  for (const it of ITEMS) segTotals[SEG_OF[it.cat] || "other"] += leftOf(it);
+  for (const [cat, v] of Object.entries(DATA.small || {})) segTotals[SEG_OF[cat] || "other"] += v.size;
+  if (!bin) segTotals.cache += inBin;
+  usedLeft = SEGS.reduce((a, s) => a + segTotals[s.id], 0);
+  dupWasted = wastedByCopies();
+}
+// The space extra copies take, each byte once: a file inside a folder listed as a copy is counted with the folder.
+function wastedByCopies() {
+  const there = p => !isGone(pathState(p)), same = [];
+  let total = 0;
+  for (const g of DATA.dupFolders || []) {
+    const here = g.paths.filter(there);
+    total += g.size * Math.max(0, here.length - 1);
+    for (const p of here.slice(1)) same.push([p.toLowerCase() + "\\", here[0].toLowerCase() + "\\"]);
+  }
+  const real = p => {
+    p = p.toLowerCase();
+    for (const [copy, first] of same) if (p.startsWith(copy)) return first + p.slice(copy.length);
+    return p;
+  };
+  for (const g of DATA.dupes || [])
+    total += g.size * Math.max(0, new Set(g.copies.map(c => c[0]).filter(there).map(real)).size - 1);
+  return total;
+}
 
 // ------------------------------------------------------------------ state
-const state = { tab: "overview", query: "", open: new Set(), more: new Set(), safety: null };
+const state = { tab: "overview", list: "safe", query: "", open: new Set(), more: new Set() };
 
 // ------------------------------------------------------------------ header
 function renderHeader() {
@@ -487,42 +609,55 @@ function renderHeader() {
   document.getElementById("meta").textContent =
     `Scanned ${when} at ${time} · ${fmtInt(M.files)} files in ${fmtInt(M.folders)} folders · took ${mins}` +
     (M.admin ? " · as administrator" : "");
-  document.getElementById("hero-num").textContent = size(M.used);
-  document.getElementById("hero-sub").innerHTML = `used of ${esc(size(M.total))} · <b>${esc(size(M.free))} free</b>`;
-
+  renderHero();
+  renderBar();
+}
+function renderHero() {
+  // in the app, what's free right now; in a saved report, what the scan measured
+  const now = APP && APP.usage;
+  document.querySelector(".eyebrow").hidden = !!APP;
+  document.getElementById("hero-num").textContent = size(now ? now.free : M.used);
+  document.getElementById("hero-sub").innerHTML = now
+    ? `free of ${esc(size(now.total))}` + (size(now.free) !== size(M.free) ? ` · <b>${esc(size(M.free))} at this scan</b>` : "")
+    : `used of ${esc(size(M.total))} · <b>${esc(size(M.free))} free</b>`;
+}
+function renderBar() {
+  // the drive as the scan found it, less what was deleted here since
   const bar = document.getElementById("segbar");
-  const parts = SEGS.map(s => ({ id: s.id, name: s.name, value: segTotals[s.id], color: segColor(s.id), on: `var(--on-${s.id})` }));
-  bar.setAttribute("aria-label", "Drive " + M.drive + ": " + parts.map(p => `${p.name} ${size(p.value)}`).join(", ") +
-    `, free ${size(M.free)}, total ${size(M.total)}`);
+  const free = Math.max(0, M.total - usedLeft);
+  const then = APP && APP.usage && size(APP.usage.free) !== size(free) ? " at the scan" : "";
+  const parts = SEGS.map(s => ({ id: s.id, name: s.name, value: segTotals[s.id], color: segColor(s.id), on: `var(--on-${s.id})` }))
+    .filter(p => p.value > 0);
+  bar.setAttribute("aria-label", "Drive " + M.drive + ", what uses its space");
   bar.innerHTML = parts.map(p =>
-    `<div class="seg" tabindex="0" data-name="${esc(p.name)}" data-value="${p.value}" data-seg="${p.id}"
-      style="flex:${p.value} 1 0;background:${p.color};color:${p.on}"><span class="lbl">${pct(p.value, M.total)}</span></div>`
-  ).join("") + `<div class="seg free" tabindex="0" data-name="Free space" data-value="${M.free}"
-      style="flex:${M.free} 1 0"><span class="lbl">${esc(size(M.free))} free</span></div>`;
+    `<button class="seg" type="button" data-tab="${p.id}" data-name="${esc(p.name)}" data-value="${p.value}" data-used="1"
+      aria-label="${esc(`${p.name}: ${size(p.value)}, ${pct(p.value, M.total)} of the drive. Show what's inside`)}"
+      style="flex:${p.value} 1 0;background:${p.color};color:${p.on}"><span class="lbl">${pct(p.value, M.total)}</span></button>`
+  ).join("") + `<div class="seg free" tabindex="0" role="img" data-name="Free space${then}" data-value="${free}" aria-label="${esc(`Free space${then}: ${size(free)}`)}"
+      style="flex:${free} 1 0"><span class="lbl">${esc(size(free))} free${then}</span></div>`;
   document.getElementById("legend").innerHTML = parts.map(p =>
     `<li><span class="sw" style="background:${p.color}"></span>${esc(p.name)}</li>`).join("") +
-    `<li><span class="sw" style="background:var(--track)"></span>Free space</li>`;
+    `<li><span class="sw" style="background:var(--track)"></span>Free space${then}</li>`;
   fitLabels();
-  bindTips(bar, M.total, M.used);
+  bindTips(bar, M.total, usedLeft);
 }
 function bindTips(bar, total, used) {
   const tip = document.getElementById("tip");
   const show = (el, x, y) => {
     const v = +el.dataset.value;
     tip.innerHTML = `<b>${esc(el.dataset.name)} · ${esc(size(v))}</b><span>${pct(v, total)} of the drive` +
-      (el.dataset.seg ? ` · ${pct(v, used)} of the used space` : "") + "</span>";
+      (el.dataset.used ? ` · ${pct(v, used)} of the used space` : "") + "</span>";
     tip.hidden = false;
     const r = tip.getBoundingClientRect();
     tip.style.left = Math.max(8, Math.min(window.innerWidth - r.width - 8, x - r.width / 2)) + "px";
-    tip.style.top = Math.max(8, y - r.height - 12) + "px";
+    // under the bar: above it, it would cover the free space figure
+    tip.style.top = Math.min(window.innerHeight - r.height - 8, y + 8) + "px";
   };
   bar.querySelectorAll(".seg").forEach(el => {
-    el.addEventListener("mousemove", e => show(el, e.clientX, el.getBoundingClientRect().top));
-    el.addEventListener("focus", () => { const r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.top); });
+    el.addEventListener("mousemove", e => show(el, e.clientX, el.getBoundingClientRect().bottom));
+    el.addEventListener("focus", () => { const r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.bottom); });
     el.addEventListener("mouseleave", () => { tip.hidden = true; });
     el.addEventListener("blur", () => { tip.hidden = true; });
-    if (el.dataset.seg) el.addEventListener("click", () => setTab(el.dataset.seg));
-    if (el.dataset.seg) el.style.cursor = "pointer";
   });
 }
 function fitLabels() {
@@ -544,13 +679,26 @@ function tabs() {
   return list;
 }
 function renderTabs() {
-  document.getElementById("tabs").innerHTML = tabs().map(t =>
-    `<button class="tab" role="tab" type="button" data-tab="${t.id}" aria-selected="${state.tab === t.id && !state.query}">` +
+  const box = document.getElementById("tabs"), focused = box.contains(document.activeElement);
+  box.innerHTML = tabs().map(t =>
+    `<button class="tab" role="tab" type="button" data-tab="${t.id}" aria-selected="${state.tab === t.id && !state.query}" tabindex="${state.tab === t.id ? 0 : -1}">` +
     (t.color ? `<span class="sw" style="background:${t.color}"></span>` : "") +
     `${esc(t.name)}${t.size != null ? ` <small>${esc(size(t.size))}</small>` : ""}</button>`).join("");
+  const now = focused && box.querySelector('[tabindex="0"]');
+  if (now) now.focus({ preventScroll: true });       // so the arrow keys go on from the tab just clicked
 }
+document.getElementById("tabs").addEventListener("keydown", e => {
+  // the arrow keys go from tab to tab, Home and End to the first and the last
+  const list = [...document.querySelectorAll("#tabs .tab")], at = list.indexOf(e.target);
+  const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 }[e.key];
+  if (at < 0 || to === undefined) return;
+  e.preventDefault();
+  const id = list[(to + list.length) % list.length].dataset.tab;
+  setTab(id);
+  document.querySelector(`#tabs .tab[data-tab="${id}"]`).focus();
+});
 function setTab(id, keepScroll) {
-  state.tab = id; state.query = ""; state.safety = null;
+  state.tab = id; state.query = "";
   document.getElementById("search").value = "";
   render();
   if (!keepScroll) {
@@ -560,8 +708,11 @@ function setTab(id, keepScroll) {
 }
 
 // ------------------------------------------------------------------ rows
+const firstSentence = text => (text || "").replace(/`/g, "").split(/(?<=[.!?])\s/)[0];
 function subLine(it) {
   if (it.kind === "hidden") return "Not in any folder";
+  // what can be cleaned says what it is; for the rest, where it is tells more
+  if (it.safety === "safe" || it.safety === "optional") return firstSentence(it.desc);
   if (it.kind === "artifacts" || it.kind === "merged") {
     const n = it.partCount || (it.parts || []).length;
     if (n > 1) return `${n} folders` + (it.group ? ` · ${it.group}` : "");
@@ -572,19 +723,32 @@ function flagTags(it) {
   return (it.flags || []).filter(f => FLAG_LABEL[f]).map(f =>
     `<span class="tag${f === "unused" ? " plain" : ""}">${esc(FLAG_LABEL[f])}</span>`).join("");
 }
+// opts.key names the list a row is in: the same item can be in several, and each row opens on its own
 function itemRow(it, max, opts = {}) {
-  const open = state.open.has(it.id);
-  const done = itemState(it);
-  return `<div class="row${done && done.state !== "partial" ? " gone" : ""}" data-id="${it.id}">
-    <button class="row-head" type="button" aria-expanded="${open}" data-toggle="${it.id}">
+  const key = `${opts.key || ""}|${it.id}`;
+  const open = state.open.has(key);
+  const done = itemState(it), gone = isGone(done), left = gone ? it.size : leftOf(it);
+  const head = `<button class="row-head${opts.quick ? " plain" : ""}" type="button" aria-expanded="${open}" data-toggle="${esc(key)}">
       <span class="chev">${ICONS.chev}</span>
       <span><span class="row-name"><span class="nm">${esc(it.name)}</span>${flagTags(it)}${opts.showCat ? ` <span class="tag plain">${esc(CAT_LABEL[it.cat])}</span>` : ""}${stateTag(it, done)}</span>
-        <span class="row-sub">${esc(subLine(it))}</span></span>
-      <span class="badge-cell">${badge(it.safety)}</span>
-      <span class="row-size"><span class="num">${esc(size(it.size))}</span>${meter(it.size, max, itemColor(it))}</span>
-    </button>
+        <span class="row-sub" title="${esc((it.paths || [])[0] || "")}">${esc((opts.why && opts.why(it)) || subLine(it))}</span></span>
+      ${opts.quick ? "" : `<span class="badge-cell">${badge(it.safety)}</span>`}
+      <span class="row-size"><span class="num">${esc(size(left))}${left < it.size ? " left" : ""}</span>${meter(left, max, itemColor(it))}</span>
+    </button>`;
+  return `<div class="row${gone ? " gone" : ""}" data-id="${it.id}">
+    ${APP ? `<div class="row-line">${head}<span class="row-act ${opts.quick ? "wide" : "slim"}">${quickAct(it, opts.quick)}</span></div>` : head}
+    ${needsBoxes(it)}
     ${open ? `<div class="detail">${details(it)}</div>` : ""}
   </div>`;
+}
+// the one button of a closed row: with its name in the lists of what can go, a bin elsewhere
+function quickAct(it, named) {
+  if (isRecycleBin(it)) return named && leftOf(it) > 0 ? actBtn("empty-bin", "Empty…", "danger") : "";
+  if (!canDeleteItem(it)) return "";
+  const label = `Delete ${it.name}…`;
+  return named
+    ? `<button class="btn danger" type="button" data-act="delete" data-id="${it.id}" aria-label="${esc(label)}">${ICONS.trash}Delete…</button>`
+    : `<button class="ib del" type="button" data-act="delete" data-id="${it.id}" title="Delete…" aria-label="${esc(label)}">${ICONS.trash}</button>`;
 }
 function details(it) {
   const out = [];
@@ -597,14 +761,14 @@ function details(it) {
     `<li>${(it.flags || []).some(f => f !== "unused" && FLAG_LABEL[f]) ? ICONS.warn : ICONS.info}<span>${rich(n)}</span></li>`).join("")}</ul>`);
   const facts = [];
   if (it.group && it.group !== it.name) facts.push(`Belongs to <b>${esc(it.group)}</b>`);
-  if (it.files) facts.push(`${fmtInt(it.files)} files`);
+  if (it.files) facts.push(plural(it.files, "file", "files"));
   if (facts.length) out.push(`<p class="meta">${facts.join(" · ")}</p>`);
   if (it.parts && it.parts.length) {
     out.push(`<div><h4>${it.kind === "artifacts" ? "Where they are" : "Folders"}${it.partCount > it.parts.length ? ` (largest ${it.parts.length} of ${it.partCount})` : ""}</h4>
       <div class="files">${it.parts.map(([p, s, t]) => {
         const done = pathState(p);
         return `<div class="file-row${APP ? " has-acts" : ""}${done ? " gone" : ""}"><span class="path"><span class="pt">${esc(p)}</span> <button class="copy" type="button" data-copy="${esc(p)}">Copy</button>${done ? doneTag(done) : ""}</span>
-      <span class="date">${t ? "changed " + esc(date(t)) : ""}</span><span class="num">${esc(size(s))}</span>${rowActs(p, { id: it.id, del: del && !isProtected(p), contents: it.cat === "cache", size: s, done })}</div>`;
+      <span class="date">${t ? "changed " + esc(date(t)) : ""}</span><span class="num">${esc(size(s))}</span>${rowActs(p, { id: it.id, del: del && !isProtected(p, it.cat === "cache"), contents: it.cat === "cache", size: s, done })}</div>`;
       }).join("")}</div></div>`);
   } else if (base) {
     out.push(`<div><h4>Location</h4>${(it.paths || []).map(p =>
@@ -633,7 +797,7 @@ function details(it) {
   if (it.types && it.types.length) {
     const max = it.types[0][1];
     out.push(`<div><h4>File types</h4><div class="mini">${it.types.map(([t, s, n]) =>
-      `<div class="mini-row"><span class="name">${esc(t)} <small>${fmtInt(n)} files</small></span>${meter(s, max, itemColor(it))}<span class="num">${esc(size(s))}</span></div>`).join("")}</div></div>`);
+      `<div class="mini-row"><span class="name">${esc(t)} <small>${plural(n, "file", "files")}</small></span>${meter(s, max, itemColor(it))}<span class="num">${esc(size(s))}</span></div>`).join("")}</div></div>`);
   }
   if (it.ages && it.ages.some(Boolean)) {
     const labels = ["Changed in the last month", "1 to 12 months ago", "1 to 3 years ago", "More than 3 years ago"];
@@ -649,7 +813,8 @@ function details(it) {
   return out.join("");
 }
 function rowList(list, key, opts = {}) {
-  if (!list.length) return `<div class="empty">Nothing here.</div>`;
+  if (!list.length) return `<div class="empty">${opts.empty || "Nothing here."}</div>`;
+  opts = Object.assign({}, opts, { key });
   const limit = opts.limit || 30, floor = opts.floor ?? 20 * MB;
   const showAll = state.more.has(key);
   let shown = list;
@@ -663,42 +828,56 @@ function rowList(list, key, opts = {}) {
 }
 
 // ------------------------------------------------------------------ views
+const LISTS = {
+  safe: { title: "Safe to clean", items: () => safeItems, empty: "There is nothing left to clean here.",
+    text: "Deleting these loses nothing: they're rebuilt or downloaded again when needed.",
+    app: " You confirm each one." },
+  optional: { title: "Optional, with a trade-off", items: () => optionalItems, empty: "There is nothing here.",
+    text: "You can remove these if you accept what it costs: a long download, a rebuild, a setting lost.",
+    app: " Delete… says what it is before you confirm." },
+};
 function overview() {
-  const user = segTotals.user;
-  const tiles = `<div class="tiles">
-    <div class="tile"><div class="label">${ICONS.check}Safe to clean</div><div class="value">${esc(size(sumOf(safeItems)))}</div>
-      <div class="hint">rebuilt or downloaded again when needed</div></div>
-    <div class="tile"><div class="label">${ICONS.warn}Optional, with a trade-off</div><div class="value">${esc(size(sumOf(optionalItems)))}</div>
-      <div class="hint">models, emulators, environments…</div></div>
-    <div class="tile"><div class="label">${ICONS.user}Your own files</div><div class="value">${esc(size(user))}</div>
-      <div class="hint">${pct(user, M.used)} of the used space</div></div>
-    <div class="tile"><div class="label">${ICONS.info}Duplicate copies</div><div class="value">${esc(size(dupWasted))}</div>
-      <div class="hint">space used by extra copies</div></div>
-  </div>`;
+  const tile = (icon, label, value, hint, attrs) => `<${attrs ? "button type=\"button\"" : "div"} class="tile"${attrs || ""}>
+      <span class="label">${icon}<span>${label}</span></span><div class="value">${esc(size(value))}</div><div class="hint">${hint}</div></${attrs ? "button" : "div"}>`;
+  const pick = (id, icon, label) => {
+    const n = stillThere(LISTS[id].items()).length;
+    return tile(icon, label, sumOf(LISTS[id].items()), `${plural(n, "item", "items")} · <u>see the list</u>`,
+      ` data-list="${id}" aria-pressed="${state.list === id}"`);
+  };
+  const copies = `<span class="long">Duplicate copies</span><span class="short">Duplicates</span>`;
+  const tiles = `<div class="tiles">` + pick("safe", ICONS.check, "Safe to clean") +
+    pick("optional", ICONS.warn, `Optional<span class="long">, with a trade-off</span>`) +
+    tile(ICONS.user, `Your <span class="long">own </span>files`, segTotals.user, "<u>see the biggest ones</u>", ` data-tab="user"`) +
+    (dupWasted > 0
+      ? tile(ICONS.info, copies, dupWasted, "<u>see the copies</u>", ` data-tab="dupes"`)
+      : tile(ICONS.info, copies, 0, "no extra copies found")) + `</div>`;
+  const pickd = LISTS[state.list], n = stillThere(pickd.items()).length;
+  const list = `<div class="card" id="can-go"><div class="card-head"><div><h2>${pickd.title}</h2>
+      <p>${pickd.text}${APP ? pickd.app : " Open an item to see how."}</p></div>
+      <div class="total"><b>${esc(size(sumOf(pickd.items())))}</b>in ${plural(n, "item", "items")}</div></div>` +
+    rowList(pickd.items(), state.list, { limit: 8, floor: 0, quick: !!APP, empty: pickd.empty }) + `</div>`;
   const maxSeg = Math.max(...SEGS.map(s => segTotals[s.id]));
   const cats = `<div class="card"><div class="card-head"><div><h2>Where the space goes</h2>
       <p>Every byte in use belongs to exactly one of these groups. Select one to see what's inside.</p></div></div>
     <div class="cats">${SEGS.map(s => `<button class="cat-row" type="button" data-tab="${s.id}">
       <span class="cat-name"><span class="sw" style="background:${segColor(s.id)}"></span><span><b>${esc(s.name)}</b><span>${esc(s.desc)}</span></span></span>
       ${meter(segTotals[s.id], maxSeg, segColor(s.id))}
-      <span class="num"><b>${esc(size(segTotals[s.id]))}</b><small>${pct(segTotals[s.id], M.used)} of used</small></span></button>`).join("")}</div></div>`;
+      <span class="num"><b>${esc(size(segTotals[s.id]))}</b><small>${pct(segTotals[s.id], usedLeft)} of used</small></span></button>`).join("")}</div></div>`;
   const biggest = [...ITEMS].filter(i => !i.container).sort((a, b) => b.size - a.size);
   const big = `<div class="card"><div class="card-head"><div><h2>Biggest items</h2>
       <p>The largest single things on the drive, whatever group they're in.</p></div></div>${rowList(biggest, "biggest", { limit: 15, floor: 0, showCat: true })}</div>`;
-  const safe = `<div class="card"><div class="card-head"><div><h2>Safe to clean</h2>
-      <p>Caches and leftovers you can delete without losing anything. Open an item to see how${APP ? ", and delete it from there" : ""}.</p></div>
-      <div class="total"><b>${esc(size(sumOf(safeItems)))}</b>in ${safeItems.length} items</div></div>${rowList(safeItems, "safe", { limit: 12, floor: 0, showCat: true })}</div>`;
-  const opt = `<div class="card"><div class="card-head"><div><h2>Bigger savings, with a trade-off</h2>
-      <p>Things you can remove if you accept what's explained under each one (re-downloads, rebuilds, lost settings).</p></div>
-      <div class="total"><b>${esc(size(sumOf(optionalItems)))}</b>in ${optionalItems.length} items</div></div>${rowList(optionalItems, "optional", { limit: 10, floor: 0, showCat: true })}</div>`;
   const help = `<div class="card"><div class="card-head"><div><h2>What the labels mean</h2></div></div>
     <div class="badge-help">${Object.keys(SAFETY).map(k => `<div>${badge(k)}<br>${esc(SAFETY[k].help)}</div>`).join("")}</div></div>`;
-  return tiles + cats + big + safe + opt + help;
+  return tiles + storeNote() + list + cats + big + help;
+}
+function storeNote() {
+  return M.storeAppsKnown === false
+    ? noteLine("Windows' list of Microsoft Store apps couldn't be read during this scan, so the report can't tell which of them are still installed, and may show less of them. Scan again to complete it.") : "";
 }
 function sectionHead(seg) {
   const s = SEGS.find(x => x.id === seg);
   return `<div class="section-head"><span class="sw" style="background:${segColor(seg)}"></span><h2>${esc(s.name)}</h2>
-    <span class="total"><b>${esc(size(segTotals[seg]))}</b>${pct(segTotals[seg], M.used)} of the used space</span></div>
+    <span class="total"><b>${esc(size(segTotals[seg]))}</b>${pct(segTotals[seg], usedLeft)} of the used space</span></div>
     <p class="section-desc">${esc(s.desc)}</p>`;
 }
 function smallLine(cats) {
@@ -723,7 +902,7 @@ function appsView() {
     if (!groups.has(key)) groups.set(key, { name: key, items: [], size: 0, elsewhere: 0 });
     const g = groups.get(key);
     g.items.push(it);
-    if (it.cat === "app" || it.cat === "appdata") g.size += it.size; else g.elsewhere += it.size;
+    if (it.cat === "app" || it.cat === "appdata") g.size += it.size; else g.elsewhere += leftOf(it);
   }
   const list = [...groups.values()].filter(g => g.size > 0).sort((a, b) => b.size - a.size);
   for (const g of list) g.items.sort((a, b) => b.size - a.size);
@@ -749,14 +928,14 @@ function appsView() {
         <span class="chev">${ICONS.chev}</span>
         <span><span class="row-name">${esc(g.name)}${tag}${groupTag(g.name)}</span><span class="row-sub">${esc(bits.join(" · "))}</span></span>
         <span class="badge-cell">${badge(main.safety)}</span>
-        <span class="row-size"><span class="num">${esc(size(g.size))}</span>${meter(g.size, max, segColor("apps"))}</span>
+        <span class="row-size"><span class="num">${esc(size(sumOf(g.items.filter(i => i.cat === "app" || i.cat === "appdata"))))}</span>${meter(g.size, max, segColor("apps"))}</span>
       </button>
-      ${open ? `<div class="nested">${groupActs(main)}${g.items.map(it => itemRow(it, g.items[0].size, { showCat: true })).join("")}</div>` : ""}
+      ${open ? `<div class="nested">${groupActs(main)}${g.items.map(it => itemRow(it, g.items[0].size, { showCat: true, key: gid })).join("")}</div>` : ""}
     </div>`;
   }).join("");
   return sectionHead("apps") +
     noteLine("Each row is one app with its program files and the data it keeps. Caches and developer files that belong to an app are counted in their own groups, and shown here too when you open the app.") +
-    `<div class="card"><div class="rows">${rows}</div>` +
+    storeNote() + `<div class="card">${list.length ? `<div class="rows">${rows}</div>` : `<div class="empty">No installed programs or app data were found on this drive.</div>`}` +
     (rest.length ? `<button class="more" type="button" data-more="${key}">Show ${rest.length} more apps (${esc(size(rest.reduce((a, g) => a + g.size, 0)))})</button>` : "") +
     smallLine(["app", "appdata"]) + `</div>`;
 }
@@ -765,29 +944,45 @@ function dupesView() {
   const syncTag = s => s ? ` <span class="tag plain">synced with ${esc(s)}</span>` : "";
   const copyLine = (p, extra, opts) => {
     const done = pathState(p);
-    return `<li${done ? ' class="gone"' : ""}><span class="path"><span class="pt">${esc(p)}</span></span>${extra}${done ? doneTag(done) : ""}
-        <button class="copy" type="button" data-copy="${esc(p)}">Copy path</button>${rowActs(p, Object.assign({ del: true, dup: true, done }, opts))}</li>`;
+    return `<li${isGone(done) ? ' class="gone"' : ""}><span class="path"><span class="pt">${esc(p)}</span></span>${extra}${done ? doneTag(done) : ""}
+        <button class="copy" type="button" data-copy="${esc(p)}">Copy path</button>${rowActs(p, Object.assign({ del: true, done }, opts))}${needsBox(p)}</li>`;
   };
-  const fileCards = files.map(g => `<div class="dup"><div class="dup-head"><b>${esc(g.copies[0][0].split("\\").pop())}</b>
-      <span>${g.copies.length} copies of ${esc(size(g.size))} · ${esc(size(g.size * (g.copies.length - 1)))} in extra copies</span></div>
-      <ul>${g.copies.map(([p, t, s]) => copyLine(p, `${syncTag(s)}<span class="meta">${esc(date(t))}</span>`, { file: true, size: g.size })).join("")}</ul></div>`).join("");
-  const folderCards = folders.map(g => `<div class="dup"><div class="dup-head"><b>${esc(g.paths[0].split("\\").pop())}</b>
-      <span>${g.paths.length} identical folders of ${esc(size(g.size))} (${fmtInt(g.files)} files)</span></div>
-      <ul>${g.paths.map((p, i) => copyLine(p, syncTag(g.sync && g.sync[i]), { size: g.size })).join("")}</ul></div>`).join("");
+  // "3 copies of 70 MB", then "1 of 3 copies left" as they go
+  const copies = (paths, size1) => {
+    const left = paths.filter(p => !isGone(pathState(p))).length;
+    return (left < paths.length ? `${left} of ${paths.length} copies left` : `${paths.length} copies`) + ` · ${esc(size(size1))}${left > 1 ? ` each · ${esc(size(size1 * (left - 1)))} in extra copies` : ""}`;
+  };
+  const fileCards = files.map((g, n) => `<div class="dup"><div class="dup-head"><b>${esc(g.copies[0][0].split("\\").pop())}</b>
+      <span>${copies(g.copies.map(c => c[0]), g.size)}</span></div>
+      <ul>${g.copies.map(([p, t, s]) => copyLine(p, `${syncTag(s)}<span class="meta">${esc(date(t))}</span>`, { file: true, size: g.size, dup: "f" + n })).join("")}</ul></div>`).join("");
+  const folderCards = folders.map((g, n) => `<div class="dup"><div class="dup-head"><b>${esc(g.paths[0].split("\\").pop())}</b>
+      <span>${copies(g.paths, g.size)} · ${plural(g.files, "file", "files")}</span></div>
+      <ul>${g.paths.map((p, i) => copyLine(p, syncTag(g.sync && g.sync[i]), { size: g.size, dup: "d" + n })).join("")}</ul></div>`).join("");
   return `<div class="section-head"><h2>Duplicates</h2><span class="total"><b>${esc(size(dupWasted))}</b>in extra copies</span></div>
-    <p class="section-desc">Files of 20 MB or more in your own folders that are identical (same size, same content at the start, middle and end), and folders with exactly the same files. Keep one copy of each, unless the other is a deliberate backup (for example in a synced folder).</p>` +
-    (folderCards ? `<div class="card"><div class="card-head"><div><h2>Identical folders</h2></div></div>${folderCards}</div>` : "") +
-    (fileCards ? `<div class="card"><div class="card-head"><div><h2>Identical files</h2></div></div>${fileCards}</div>` : "") +
+    <p class="section-desc">Files of 20 MB or more in your own folders with the same size and the same content at the start, middle and end, and folders with the same files (names, sizes and samples of their content). Keep one copy of each, unless the other is a deliberate backup (for example in a synced folder).</p>` +
+    (folderCards ? `<div class="card"><div class="card-head"><div><h2>Folders with the same files</h2></div></div>${folderCards}</div>` : "") +
+    (fileCards ? `<div class="card"><div class="card-head"><div><h2>Files with the same content</h2></div></div>${fileCards}</div>` : "") +
     (!fileCards && !folderCards ? `<div class="card"><div class="empty">No duplicates found.</div></div>` : "");
 }
 function searchView(q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const all = text => words.every(w => text.includes(w));
+  const inside = new Map();       // item id -> the files and folders in it that match, when the item itself doesn't
   const hits = ITEMS.filter(it => {
-    const hay = [it.name, it.group, it.desc, ...(it.paths || []), ...((it.parts || []).map(p => p[0]))].join(" ").toLowerCase();
-    return words.every(w => hay.includes(w));
+    if (all([it.name, it.group, it.desc, ...(it.paths || [])].join(" ").toLowerCase())) return true;
+    const base = it.paths && it.paths[0], found = new Map();
+    for (const [p, n] of [...(it.parts || []), ...(it.big || []), ...(it.kids || []).filter(k => k[3] == null).map(k => [base + "\\" + k[0], k[1]])])
+      if (all(p.toLowerCase())) found.set(p, n);
+    if (found.size) inside.set(it.id, [...found].sort((a, b) => b[1] - a[1]));
+    return found.size > 0;
   }).sort((a, b) => b.size - a.size);
-  return `<div class="section-head"><h2>Search</h2><span class="total"><b>${hits.length}</b>results for “${esc(q)}” · ${esc(size(sumOf(hits)))}</span></div>` +
-    `<div class="card">${rowList(hits, "search:" + q, { limit: 60, floor: 0, showCat: true })}</div>`;
+  const why = it => {
+    const found = inside.get(it.id);
+    return found && `Inside it: ${rel(found[0][0], it.paths && it.paths[0])} (${size(found[0][1])})` + (found.length > 1 ? ` and ${found.length - 1} more` : "");
+  };
+  return `<div class="section-head"><h2>Search</h2><span class="total"><b>${fmtInt(hits.length)}</b>${hits.length === 1 ? "result" : "results"} for “${esc(q)}”${hits.length ? ` · ${esc(size(sumOf(hits)))}` : ""}</span></div>` +
+    `<div class="card">${rowList(hits, "search:" + q, { limit: 60, floor: 0, showCat: true, why,
+      empty: "Nothing the report lists has that in its name, its path or its explanation. Small files aren't listed one by one." })}</div>`;
 }
 
 // ------------------------------------------------------------------ render and events
@@ -804,10 +999,11 @@ function render() {
 function reveal(id) {
   const it = BY_ID.get(id);
   if (!it) return;
-  state.open.add(id);
   const seg = SEG_OF[it.cat] || "other";
-  if (it.cat === "app" || it.cat === "appdata") state.open.add("g:" + (it.group || it.name));
-  state.more.add(seg === "apps" ? "apps" : "cat-" + seg);
+  const list = seg === "apps" ? "g:" + (it.group || it.name) : "cat-" + seg;
+  state.open.add(`${list}|${id}`);
+  if (seg === "apps") state.open.add(list);
+  state.more.add(seg === "apps" ? "apps" : list);
   setTab(seg, true);
   requestAnimationFrame(() => {
     const el = document.querySelector(`.row[data-id="${id}"]`);
@@ -818,18 +1014,24 @@ document.addEventListener("click", e => {
   const a = e.target.closest("[data-act]");
   if (a) {
     e.stopPropagation();
-    if (!a.disabled) act(a).catch(err => { BUSY = false; toast(`Something went wrong: ${esc(err && err.message || err)}`, "bad"); });
+    if (!a.disabled) act(a).catch(err => { BUSY = false; console.error(err); toast("Something unexpected happened, so that wasn't done. Try again, or restart Disk Report.", "bad"); });
     return;
   }
-  const t = e.target.closest("[data-copy],[data-toggle],[data-tab],[data-more],[data-reveal]");
+  const t = e.target.closest("[data-copy],[data-toggle],[data-tab],[data-list],[data-more],[data-reveal]");
   if (!t) return;
   if (t.dataset.copy != null) { e.stopPropagation(); copyText(t.dataset.copy, t); return; }
   if (t.dataset.reveal != null) { reveal(+t.dataset.reveal); return; }
   if (t.dataset.tab) { setTab(t.dataset.tab); return; }
+  if (t.dataset.list) {
+    state.list = t.dataset.list;
+    render();
+    document.querySelector(`.tile[data-list="${state.list}"]`).focus({ preventScroll: true });
+    return;
+  }
   if (t.dataset.more) { state.more.add(t.dataset.more); render(); return; }
   if (t.dataset.toggle != null) {
-    const raw = t.dataset.toggle, key = /^\d+$/.test(raw) ? +raw : raw;
-    if (state.open.has(key)) state.open.delete(key); else state.open.add(key);
+    const raw = t.dataset.toggle;
+    if (state.open.has(raw)) state.open.delete(raw); else state.open.add(raw);
     const y = t.getBoundingClientRect().top;
     render();
     const again = document.querySelector(`[data-toggle="${CSS.escape(raw)}"]`);
@@ -843,36 +1045,28 @@ document.getElementById("search").addEventListener("input", e => {
 });
 
 // theme: follows Windows unless you pick one
-const themeBtn = document.getElementById("theme");
-function currentTheme() {
-  const set = document.documentElement.dataset.theme;
-  return set || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+const themePick = document.getElementById("theme");
+function setTheme(theme) {
+  theme = theme === "light" || theme === "dark" ? theme : "";
+  if (theme) document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme;
+  themePick.value = theme;
 }
-function paintThemeButton() {
-  const dark = currentTheme() === "dark";
-  themeBtn.innerHTML = (dark ? ICONS.sun : ICONS.moon) + (dark ? "Light" : "Dark");
-  themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-}
-try { const saved = localStorage.getItem("disk-report-theme"); if (saved) document.documentElement.dataset.theme = saved; } catch (e) { /* storage off */ }
-themeBtn.addEventListener("click", () => {
-  const next = currentTheme() === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("disk-report-theme", next); } catch (e) { /* storage off */ }
-  if (APP) api().set_theme(next);
-  paintThemeButton();
+themePick.addEventListener("change", () => {
+  setTheme(themePick.value);
+  if (APP) { api().set_theme(themePick.value); return; }
+  try { localStorage.setItem("disk-report-theme", themePick.value); } catch (e) { /* storage off */ }
 });
-paintThemeButton();
 
 function renderFoot() {
   const first = APP
-    ? "Scans only read your drive. Nothing is deleted or uninstalled unless you click and confirm, and nothing leaves this PC."
+    ? "Scans only read your drive. Nothing is deleted or uninstalled unless you click and confirm. Disk Report sends nothing about your drive anywhere."
     : "This report only reads your drive: nothing was deleted or changed.";
   if (!M) { document.getElementById("foot").innerHTML = `<p>${first}</p>`; return; }
   document.getElementById("foot").innerHTML = [
     `<p>${first} Sizes are size on disk (1 GB = 1024³ bytes).</p>`,
     M.cloud ? `<p>Online-only cloud files (${esc(size(M.cloud))}) aren't counted, because they use no space on this PC.</p>` : "",
     M.hardlinks ? `<p>${esc(size(M.hardlinks))} of Windows files stored in two folders at once were counted once.</p>` : "",
-    M.denied ? `<p>${fmtInt(M.denied)} folders couldn't be read${M.admin ? "" : ` (run ${APP ? "Disk Report" : "the report"} as administrator to include more of them)`}; their size is part of “Space the scan can't see”.</p>` : "",
+    M.denied ? `<p>${plural(M.denied, "folder", "folders")} couldn't be read${M.admin ? "" : ` (run ${APP ? "Disk Report" : "the report"} as administrator to include more of them)`}; their size is part of “Space the scan can't see”.</p>` : "",
     `<p>${APP ? "Disk Report " + esc(APP.version) + " · report made by version " + esc(M.version) : "disk-report " + esc(M.version)}</p>`,
   ].join("");
 }
@@ -886,12 +1080,14 @@ let WAITING = new Map();      // app group -> name of the program whose uninstal
 let PROTECTED = new Set();    // folders the app never deletes whole (Documents, AppData…)
 let LOCKED = [];              // folders in which the app deletes nothing at all: other accounts' folders
 let FREED = 0;                // bytes freed since this scan
+let BIN_EMPTIED = false;      // the Recycle Bin was emptied since this scan
+let NEEDS = new Map();        // lower-case path -> what of it only an administrator can delete, until that's done
 let APPLIED = new Set();      // logged actions already shown, by their time, so that none counts twice
 let DONE_SIG = "";            // what the log said last time it was read, to redraw only when that changes
 let PENDING = null;           // what the open dialog is about
 let BUSY = false;             // a dialog is working: Escape doesn't close it
 let SCAN = null;              // the running scan's status
-let LAST_DELETE = null;       // for "Delete the rest as administrator"
+let CHECKING = 0;             // which delete the dialog is being prepared for: closing it drops the answer
 const DELETABLE = new Set(["safe", "optional", "unknown", "review"]);
 const STATE_LABEL = { deleted: "Deleted", trashed: "In Recycle Bin", emptied: "Emptied", partial: "Partly deleted" };
 const SETTINGS_LINKS = [
@@ -910,11 +1106,18 @@ function whenApp(start) {
 }
 async function startApp() {
   APP = { commands: {}, drives: [], version: "" };   // so the first render already knows it's the app
+  let why = "";
   try {
-    applyState(await api().state(null));
+    const st = await api().state(null);
+    why = st.error || "";
+    if (!why) applyState(st);
   } catch (err) {
-    document.getElementById("main").innerHTML = `<div class="card"><div class="empty-state"><h2>Disk Report couldn't open its scans</h2>
-      <p>${esc(err && err.message || err)}</p></div></div>`;
+    console.error(err);
+    why = "Something unexpected happened.";
+  }
+  if (why) {
+    document.getElementById("main").innerHTML = `<div class="card"><div class="empty-state" role="alert"><h2>Disk Report couldn't open your report</h2>
+      <p>${esc(why)}</p>${actBtn("retry", `${ICONS.scan}Try again`, "primary")}</div></div>`;
     return;
   }
   if (APP.scanning && APP.scanning.running) pollScan();
@@ -923,7 +1126,8 @@ function applyState(st) {
   APP = st;
   PROTECTED = new Set(st.protected || []);
   LOCKED = st.locked || [];
-  if (st.theme) { document.documentElement.dataset.theme = st.theme; paintThemeButton(); }
+  setTheme(st.theme);
+  DONE = new Map(); NEEDS = new Map(); REMOVED = new Map(); BIN_EMPTIED = false;   // the last report's
   if (st.scan) load(st.scan);
   else { DATA = null; M = null; ITEMS = []; BY_ID = new Map(); }
   rebuildDone(st.done);   // after load(): the records name the scan's paths and apps
@@ -935,9 +1139,15 @@ function applyState(st) {
 }
 // what was done since this scan, from the action log
 function rebuildDone(done) {
-  DONE = new Map(); REMOVED = new Map(); FREED = 0; APPLIED = new Set();
+  DONE = new Map(); REMOVED = new Map(); FREED = 0; APPLIED = new Set(); NEEDS = new Map(); BIN_EMPTIED = false;
   for (const r of done || []) applyRecord(r);
   DONE_SIG = doneSig(done);
+  if (DATA) settle();
+}
+// the page again, after something was deleted, restored or uninstalled
+function redraw() {
+  if (!DATA) return;
+  settle(); renderHeader(); render(); renderFreed();
 }
 const doneSig = done => JSON.stringify((done || []).map(r => [r.time, r.bin || null]));
 function applyRecord(r) {
@@ -949,11 +1159,19 @@ function applyRecord(r) {
     // where a move to the Recycle Bin is now: restored (as if never moved), or gone for good with the bin emptied
     const bin = r.bin || {}, back = [], gone = [];
     for (const p of r.paths || []) {
-      if (p.state === "failed") continue;
       const key = p.path.toLowerCase(), where = bin[p.path];
+      // what only an administrator can delete stays marked until it's done
+      if (r.denied && !r.admin && (p.state === "partial" || p.state === "failed")) NEEDS.set(key, { path: p.path, contents: !!r.contents, count: r.denied });
+      else if (p.state !== "failed") NEEDS.delete(key);
+      if (p.state === "failed") continue;
       if (where === "restored") { back.push(key); continue; }
       if (where === "gone") gone.push(key);
-      DONE.set(key, { state: where === "gone" ? (r.contents ? "emptied" : "deleted") : where === "mixed" ? "partial" : p.state });
+      const before = DONE.get(key);
+      DONE.set(key, {
+        state: where === "gone" ? (r.contents ? "emptied" : "deleted") : where === "mixed" ? "partial" : p.state,
+        freed: (before && before.freed || 0) + (r.paths.length === 1 ? r.freed || 0 : 0),
+        contents: !!r.contents,
+      });
     }
     const under = (key, list) => list.some(b => key === b || key.startsWith(b + "\\"));
     for (const p of r.inner || []) {                     // listed things that went too
@@ -964,8 +1182,8 @@ function applyRecord(r) {
     FREED += r.freed || 0;
   } else if (r.kind === "empty-bin" && r.ok) {
     FREED += r.freed || 0;
-    const drive = r.drive || (M && M.drive);
-    if (drive) DONE.set((drive + "\\$recycle.bin").toLowerCase(), { state: "emptied" });
+    BIN_EMPTIED = true;
+    for (const s of DONE.values()) if (s.state === "trashed") s.state = s.contents ? "emptied" : "deleted";
   } else if (r.kind === "uninstall" && r.state === "removed") {
     markRemoved(r);
   }
@@ -990,9 +1208,9 @@ function stillInstalled(group) {
 }
 
 // -- what each item and row can do
-const targetsOf = it => it.targets || it.paths || [];
 const isLocked = p => { const key = p.toLowerCase(); return LOCKED.some(f => key === f || key.startsWith(f + "\\")); };
-const isProtected = p => PROTECTED.has(p.toLowerCase().replace(/\\+$/, "")) || isLocked(p);
+// a protected folder that is a cache (Temp) stays, but may be emptied
+const isProtected = (p, emptied) => (!emptied && PROTECTED.has(p.toLowerCase().replace(/\\+$/, ""))) || isLocked(p);
 const isRecycleBin = it => (it.paths || []).some(p => /^[a-z]:\\\$recycle\.bin$/i.test(p));
 function pathState(p) {
   if (!APP || !DONE.size || !p) return null;
@@ -1012,7 +1230,9 @@ function pathState(p) {
   }
 }
 function itemState(it) {
-  if (!APP || !DONE.size) return null;
+  if (!APP) return null;
+  if (isRecycleBin(it)) return BIN_EMPTIED && !leftOf(it) ? { state: "emptied" } : null;
+  if (!DONE.size) return null;
   const paths = targetsOf(it);
   if (!paths.length) return null;
   const states = paths.map(pathState);
@@ -1054,7 +1274,7 @@ function uninstallOnly(it) {
 function canDeleteItem(it) {
   if (!rowDeletable(it) || isRecycleBin(it)) return false;
   const paths = targetsOf(it);
-  if (!paths.length || paths.some(isProtected)) return false;
+  if (!paths.length || paths.some(p => isProtected(p, it.cat === "cache"))) return false;
   const done = itemState(it);
   return !done || done.state === "partial";
 }
@@ -1062,7 +1282,38 @@ function uninstallersFor(it) {
   if (!APP || !DATA || !DATA.apps || !it.group || WAITING.has(it.group)) return [];
   if (!["uninstall", "optional"].includes(it.safety) || !["app", "appdata", "dev"].includes(it.cat)) return [];
   const done = removedIn(it.group);
-  return programsOf(it.group).map((u, i) => [i, u]).filter(([i]) => !done.has(i)).slice(0, 4);
+  return programsOf(it.group).map((u, i) => [i, u]).filter(([i]) => !done.has(i));
+}
+const FEW = 4;     // more programs than that in one group (NVIDIA has a dozen) wait behind a "more" button
+function uninstallBtns(list, group) {
+  const key = "uninstall:" + group, all = state.more.has(key) || list.length <= FEW + 1;
+  return (all ? list : list.slice(0, FEW)).map(([i, u]) =>
+    actBtn("uninstall", `${ICONS.unbox}Uninstall ${esc(u.name)}…`, "danger", { group, index: i })).join("") +
+    (all ? "" : `<button class="btn" type="button" data-more="${esc(key)}">${list.length - FEW} more programs</button>`);
+}
+// what's left that needs administrator rights: shown in the row until it's deleted
+function needsBox(path) {
+  const n = APP && NEEDS.get(path.toLowerCase());
+  if (!n) return "";
+  return `<div class="needs"><p><b>${plural(n.count, "item is", "items are")} still in ${esc(baseName(n.path) || n.path)}.</b> Windows only lets an administrator delete ${n.count === 1 ? "it" : "them"}.</p>
+    <div class="acts">${actBtn("admin-delete", `${ICONS.lock}Delete the rest as administrator`, "primary", { path: n.path })}${actBtn("explore", `${ICONS.folder}Open in Explorer`, "", { path: n.path })}</div></div>`;
+}
+function needsBoxes(it) {
+  if (!APP || !NEEDS.size) return "";
+  const own = targetsOf(it).map(p => p.toLowerCase());
+  return [...NEEDS].filter(([key]) => {
+    const near = own.find(p => key === p || key.startsWith(p + "\\"));
+    return near && ownerOf(key) === it;
+  }).map(([, n]) => needsBox(n.path)).join("");
+}
+function ownerOf(key) {
+  for (;;) {
+    const it = OWNER.get(key);
+    if (it) return it;
+    const at = key.lastIndexOf("\\");
+    if (at < 0) return null;
+    key = key.slice(0, at);
+  }
 }
 function settingsFor(text, skipApps) {
   return SETTINGS_LINKS.filter(([rx, key]) => rx.test(text) && !(key === "apps" && skipApps));
@@ -1076,13 +1327,13 @@ function actionBar(it) {
   const paths = targetsOf(it);
   const done = itemState(it);
   if (isRecycleBin(it)) {
-    if (!done) btns.push(actBtn("empty-bin", `${ICONS.trash}Empty Recycle Bin…`, "danger"));
+    if (leftOf(it) > 0) btns.push(actBtn("empty-bin", `${ICONS.trash}Empty Recycle Bin…`, "danger"));
   } else if (canDeleteItem(it)) {
     const n = paths.length;
     btns.push(actBtn("delete", `${ICONS.trash}${n > 1 ? `Delete these ${n} folders…` : "Delete…"}`, "danger", { id: it.id }));
   }
   const uninstallers = uninstallersFor(it);
-  for (const [i, u] of uninstallers) btns.push(actBtn("uninstall", `${ICONS.unbox}Uninstall ${esc(u.name)}…`, "danger", { group: it.group, index: i }));
+  if (uninstallers.length) btns.push(uninstallBtns(uninstallers, it.group));
   if (paths.length === 1 && it.kind !== "hidden" && !(done && done.state !== "partial")) btns.push(actBtn("explore", `${ICONS.folder}Open in Explorer`, "", { path: paths[0] }));
   for (const [, key, label] of settingsFor(`${it.action || ""} ${it.desc || ""}`, uninstallers.length > 0)) btns.push(actBtn("settings", `${ICONS.out}${label}`, "", { key }));
   if (WAITING.has(it.group)) btns.push(`<span class="meta">Waiting for the uninstaller…</span>`);
@@ -1098,14 +1349,14 @@ function groupActs(main) {
   if (!list.length && !removed.length) return "";
   const note = (removed.length ? `Uninstalled: ${removed.map(esc).join(", ")}. ` : "") +
     (list.length ? "Uninstall starts the program's own uninstaller, as Settings → Apps does." : "");
-  return `<div class="group-acts acts">${list.map(([i, u]) => actBtn("uninstall", `${ICONS.unbox}Uninstall ${esc(u.name)}…`, "danger", { group: main.group, index: i })).join("")}<span class="meta">${note}</span></div>`;
+  return `<div class="group-acts acts">${uninstallBtns(list, main.group)}<span class="meta">${note}</span></div>`;
 }
 function rowActs(path, opts) {
   if (!APP) return "";
   if (opts.done && opts.done.state !== "partial") return "<span></span>";
   const name = baseName(path);
-  const del = opts.del && !isProtected(path)
-    ? `<button class="ib del" type="button" data-act="delete" data-path="${esc(path)}"${opts.id != null ? ` data-id="${opts.id}"` : ""}${opts.contents ? ' data-contents="1"' : ""}${opts.file ? ' data-file="1"' : ""}${opts.dup ? ' data-dup="1"' : ""} data-size="${opts.size || 0}" title="Delete…" aria-label="Delete ${esc(name)}">${ICONS.trash}</button>` : "";
+  const del = opts.del && !isProtected(path, opts.contents)
+    ? `<button class="ib del" type="button" data-act="delete" data-path="${esc(path)}"${opts.id != null ? ` data-id="${opts.id}"` : ""}${opts.contents ? ' data-contents="1"' : ""}${opts.file ? ' data-file="1"' : ""}${opts.dup ? ` data-dup="${opts.dup}"` : ""} data-size="${opts.size || 0}" title="Delete…" aria-label="Delete ${esc(name)}">${ICONS.trash}</button>` : "";
   return `<span class="racts"><button class="ib" type="button" data-act="explore" data-path="${esc(path)}" title="Show in File Explorer" aria-label="Show ${esc(name)} in File Explorer">${ICONS.folder}</button>${del}</span>`;
 }
 
@@ -1131,21 +1382,23 @@ function scanAge() {
 function renderFreed() {
   const el = document.getElementById("hero-note");
   const bits = [];
-  if (APP && DATA && FREED > 0) bits.push(`<span class="freed">${ICONS.check}You freed ${esc(size(FREED))} since this scan${APP.usage ? ` · ${esc(size(APP.usage.free))} free now` : ""}</span>`);
+  if (APP && DATA && FREED > 0) bits.push(`<span class="freed">${ICONS.check}You freed ${esc(size(FREED))} since this scan</span>`);
+  if (APP && DATA && APP.unsaved) bits.push(`<span class="stale">${ICONS.warn}This scan isn't saved: there was no room for it. Delete something permanently to make some, or it's lost when you close Disk Report.</span>`);
   const age = APP && DATA ? scanAge() : 0;
-  if (age >= STALE_DAYS) bits.push(`<span class="stale">${ICONS.warn}This scan is ${age} days old: the drive may have changed since. Scan again before deleting.</span>`);
+  if (age >= STALE_DAYS) bits.push(`<span class="stale">${ICONS.warn}This scan is ${age} days old. Scan again before deleting.</span>`);
   el.innerHTML = bits.join("");
 }
 function renderEmpty() {
   const u = APP.usage || { total: 0, used: 0, free: 0 };
   document.getElementById("title").textContent = APP.drive + " drive";
   document.getElementById("meta").textContent = "Not scanned yet";
-  document.getElementById("hero-num").textContent = size(u.used);
-  document.getElementById("hero-sub").innerHTML = `used of ${esc(size(u.total))} · <b>${esc(size(u.free))} free</b>`;
+  document.querySelector(".eyebrow").hidden = true;
+  document.getElementById("hero-num").textContent = size(u.free);
+  document.getElementById("hero-sub").innerHTML = `free of ${esc(size(u.total))}`;
   const bar = document.getElementById("segbar");
-  bar.setAttribute("aria-label", `Drive ${APP.drive}: ${size(u.used)} used, ${size(u.free)} free`);
-  bar.innerHTML = `<div class="seg" tabindex="0" data-name="Used" data-value="${u.used}" style="flex:${u.used} 1 0;background:var(--c-other);color:var(--on-other)"><span class="lbl">${pct(u.used, u.total)}</span></div>` +
-    `<div class="seg free" tabindex="0" data-name="Free space" data-value="${u.free}" style="flex:${u.free} 1 0"><span class="lbl">${esc(size(u.free))} free</span></div>`;
+  bar.setAttribute("aria-label", `Drive ${APP.drive}`);
+  bar.innerHTML = `<div class="seg" tabindex="0" role="img" aria-label="${esc(size(u.used))} used" data-name="Used" data-value="${u.used}" style="flex:${u.used} 1 0;background:var(--c-other);color:var(--on-other)"><span class="lbl">${pct(u.used, u.total)}</span></div>` +
+    `<div class="seg free" tabindex="0" role="img" aria-label="${esc(size(u.free))} free" data-name="Free space" data-value="${u.free}" style="flex:${u.free} 1 0"><span class="lbl">${esc(size(u.free))} free</span></div>`;
   document.getElementById("legend").innerHTML = `<li><span class="sw" style="background:var(--c-other)"></span>Used</li><li><span class="sw" style="background:var(--track)"></span>Free space</li>`;
   fitLabels();
   bindTips(bar, u.total, u.used);
@@ -1153,18 +1406,25 @@ function renderEmpty() {
   const scanning = SCAN && SCAN.running;
   document.getElementById("main").innerHTML = `<div class="card"><div class="empty-state">
     <h2>See what's filling ${esc(APP.drive)}</h2>
-    <p>The scan reads the names, sizes and dates of the files on ${esc(APP.drive)} and Windows' list of installed apps, then explains what each thing is and whether it can go. It takes one to three minutes and changes nothing.</p>
+    <p>The scan reads the names, sizes and dates of the files on ${esc(APP.drive)} and Windows' list of installed apps, then explains what each thing is and whether it can go. It usually takes a few minutes and changes nothing.</p>
     <button class="btn primary" type="button" data-act="scan"${scanning ? " disabled" : ""}>${ICONS.scan}${scanning ? "Scanning…" : "Scan " + esc(APP.drive) + " now"}</button></div></div>`;
 }
 
 // -- scanning
 async function startScan() {
-  const r = await api().scan(APP.drive);
-  if (!r.ok) { toast(esc(r.error), "bad"); return; }
+  if (SCAN) return;                        // a double-click: the first one already started it
   SCAN = { running: true, drive: APP.drive, stage: "apps", text: "Starting...", files: 0, folders: 0, seconds: 0 };
-  renderBanner(); renderTools();
-  if (!DATA) renderEmpty();
+  const show = () => { renderBanner(); renderTools(); if (!DATA) renderEmpty(); };
+  show();
+  const r = await api().scan(APP.drive);
+  if (!r.ok) { SCAN = null; show(); toast(esc(r.error), "bad"); return; }
   pollScan();
+}
+async function cancelScan() {
+  if (!SCAN) return;
+  SCAN.cancelling = true;
+  renderBanner();
+  await api().cancel_scan();
 }
 let scanTimer = 0;
 async function pollScan() {
@@ -1175,8 +1435,13 @@ async function pollScan() {
   renderTools();
   if (SCAN.finished) {
     state.open.clear(); state.more.clear(); state.query = ""; document.getElementById("search").value = "";
-    applyState(await api().state(SCAN.drive));
-    toast(`Scan of ${esc(SCAN.drive)} finished. This is the new report.`, "good");
+    const st = await api().state(SCAN.drive);
+    if (st.error) toast(esc(st.error), "bad");
+    else {
+      applyState(st);
+      toast(`Scan of ${esc(SCAN.drive)} finished.` + (APP.drive === SCAN.drive ? " This is the new report." : ""), "good");
+      if (SCAN.unsaved) toast("The new report couldn't be saved: the drive Disk Report keeps its scans on is full, or can't be written to. You can still use it until you close Disk Report.", "bad", { ms: 15000 });
+    }
   } else if (SCAN.cancelled) {
     if (!DATA) renderEmpty();
     toast("Scan cancelled. Nothing was changed.");
@@ -1200,12 +1465,13 @@ function renderBanner() {
   if (!el.firstElementChild) {
     el.innerHTML = `<div class="card"><div class="banner-row"><span class="spin" aria-hidden="true"></span>
       <div class="grow"><b id="scan-title"></b><span class="sub" id="scan-sub"></span></div>
-      <button class="btn" type="button" data-act="cancel-scan">Cancel</button></div>
+      <button class="btn" type="button" id="scan-cancel" data-act="cancel-scan">Cancel</button></div>
       <div class="progress" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
       <div class="meta" id="scan-note"></div></div>`;
   }
   el.hidden = false;
-  el.querySelector("#scan-title").textContent = `Scanning ${s.drive}…`;
+  el.querySelector("#scan-title").textContent = s.cancelling ? "Cancelling…" : `Scanning ${s.drive}…`;
+  el.querySelector("#scan-cancel").disabled = !!s.cancelling;
   el.querySelector("#scan-sub").textContent = `${what} · ${clock}`;
   el.querySelector("#scan-note").textContent = "The scan only reads your drive." + (DATA ? " You can keep using the last report meanwhile." : "");
   const bar = el.querySelector(".progress");
@@ -1216,18 +1482,23 @@ function renderBanner() {
 // -- dialogs and messages
 const dlg = document.getElementById("dlg");
 dlg.addEventListener("cancel", e => { if (BUSY) e.preventDefault(); });
+dlg.addEventListener("close", () => {
+  CHECKING++;
+  if (PENDING && PENDING.closing) api().close(false);     // not closing the app after all
+  PENDING = null;
+});
 function openDialog(html) {
   dlg.innerHTML = html;
   if (!dlg.open) dlg.showModal();
   const first = dlg.querySelector("[autofocus]");
   if (first) first.focus();
 }
-function closeDialog() { BUSY = false; PENDING = null; if (dlg.open) dlg.close(); }
+function closeDialog() { BUSY = false; if (dlg.open) dlg.close(); }
 function dialogBusy(text) {
   BUSY = true;
   const foot = dlg.querySelector(".dlg-foot");
   if (!foot) return;
-  foot.querySelectorAll("button:not([data-act=stop-delete])").forEach(b => { b.disabled = true; });
+  foot.querySelectorAll("button:not([data-act=stop-delete])").forEach(b => { b.hidden = true; });
   let note = foot.querySelector(".dlg-busy");
   if (!note) { note = document.createElement("div"); note.className = "dlg-busy"; foot.prepend(note); }
   note.innerHTML = `<span class="spin" aria-hidden="true"></span><span>${esc(text)}</span>`;
@@ -1269,14 +1540,15 @@ async function pollTask(id, onProgress, every = 300) {
 async function act(el) {
   const d = el.dataset;
   switch (d.act) {
+    case "retry": return startApp();
     case "scan": return startScan();
-    case "cancel-scan": return api().cancel_scan();
+    case "cancel-scan": return cancelScan();
     case "explore": return explore(d.path);
     case "settings": return openSettings(d.key);
     case "delete": return askDelete(el);
     case "do-delete": return doDelete(d.mode);
     case "stop-delete": el.disabled = true; el.textContent = "Stopping…"; return api().stop_task(d.task);
-    case "admin-delete": return doDeleteAsAdmin();
+    case "admin-delete": return doDeleteAsAdmin(d.path);
     case "empty-bin": return askEmptyBin();
     case "do-empty-bin": return doEmptyBin();
     case "uninstall": return askUninstall(d.group, +d.index);
@@ -1285,6 +1557,7 @@ async function act(el) {
     case "run": return askRun(d.cmd);
     case "do-run": return doRun();
     case "close": return closeDialog();
+    case "close-app": BUSY = true; return api().close(true);
   }
 }
 async function explore(path) {
@@ -1299,7 +1572,8 @@ document.addEventListener("change", async e => {
   if (e.target.id !== "drive") return;
   state.open.clear(); state.more.clear(); state.query = ""; state.tab = "overview";
   document.getElementById("search").value = "";
-  applyState(await api().state(e.target.value));
+  const st = await api().state(e.target.value);
+  if (st.error) { renderTools(); toast(esc(st.error), "bad"); } else applyState(st);
 });
 
 async function askDelete(el) {
@@ -1309,14 +1583,16 @@ async function askDelete(el) {
   const paths = whole ? targetsOf(it) : [d.path];
   const contents = whole ? it.cat === "cache" : d.contents === "1";
   const ctx = {
-    it, paths, contents, dup: d.dup === "1", file: d.file === "1",
+    it, paths, contents, dup: !!d.dup, file: d.file === "1",
     label: whole ? it.name : baseName(d.path),
     // everything under it at the last scan, other listed things inside included (a row's size already is that)
     size: whole ? (it.raw || it.size) : +d.size || 0,
     safety: it ? it.safety : "review",
   };
   openDialog(`<div class="dlg-body"><h3 id="dlg-title">Delete “${esc(ctx.label)}”?</h3><div class="dlg-busy"><span class="spin" aria-hidden="true"></span><span>Checking…</span></div></div>`);
-  const check = await api().check(APP.drive, paths, contents);
+  const mine = ++CHECKING, copies = ctx.dup ? copiesOf(d.dup).filter(p => p !== paths[0]) : [];
+  const check = await api().check(APP.drive, paths, contents, copies);
+  if (mine !== CHECKING) return;           // the dialog was closed meanwhile
   if (!check.ok) {
     openDialog(`<div class="dlg-body"><h3 id="dlg-title">Disk Report won't delete this</h3>
       <p>${esc(check.reason)}</p><div class="dlg-facts"><div class="path">${esc(check.path || paths[0])}</div></div></div>
@@ -1326,9 +1602,10 @@ async function askDelete(el) {
   }
   ctx.check = check;
   PENDING = ctx;
+  if (ctx.dup && !(check.copies || []).length) { askLastCopy(ctx, copies); return; }
   // things you made or set up (a VM, an emulator, an app's settings): the Recycle Bin first, so they can come back
   const yours = !!it && (it.flags || []).includes("yours");
-  const trashFirst = ctx.dup || yours || (it && it.cat === "appdata") || !["safe", "optional"].includes(ctx.safety);
+  const trashFirst = !check.bin || ctx.dup || yours || (it && it.cat === "appdata") || !["safe", "optional"].includes(ctx.safety);
   const goes = Math.max(0, ctx.size - (check.staysSize || 0));   // what stays inside isn't part of it
   const what = contents
     ? (paths.length > 1
@@ -1340,7 +1617,7 @@ async function askDelete(el) {
   const age = scanAge();
   if (age >= STALE_DAYS && ctx.safety !== "safe") warns.push(warnLine(`This scan is ${age} days old: what's on the drive may have changed since. Scan again if you're not sure.`));
   if (ctx.safety === "optional" && it && it.action) warns.push(warnLine(`<b>The trade-off:</b> ${rich(it.action)}`));
-  if (yours) warns.push(warnLine("It holds things you set up yourself, like a virtual machine or an emulator's apps and data. From the Recycle Bin you can still get it back.", ICONS.info));
+  if (yours) warns.push(warnLine("It holds things you set up yourself, like a virtual machine or an emulator's apps and data." + (check.bin ? " From the Recycle Bin you can still get it back." : ""), ICONS.info));
   if (ctx.safety === "unknown") warns.push(warnLine("Disk Report doesn't know what this is. Make sure nothing you use needs it."));
   if (ctx.dup) warns.push(warnLine("Keep at least one copy. Check that this isn't the copy you use, or a backup you made on purpose.", ICONS.info));
   if (check.also && check.also.length) warns.push(listLine("It also holds these, which the report lists on their own. They go with it:", check.also, check.alsoCount, ICONS.info));
@@ -1348,19 +1625,36 @@ async function askDelete(el) {
   if (check.keep && check.keep.length) warns.push(listLine("Left alone, because Windows or an installed app needs them:", check.keep, check.keepCount, ICONS.lock));
   if (check.sync && check.sync.length) warns.push(warnLine(`It's synced with ${esc(check.sync.join(", "))}: deleting it here deletes it there too. To keep it online only, right-click it in File Explorer and choose “Free up space” instead.`));
   if (check.missing && check.missing.length === paths.length) warns.push(warnLine("It's already gone from the drive.", ICONS.info));
+  if (!check.bin) warns.push(noBinLine());
   openDialog(`<div class="dlg-body">
       <h3 id="dlg-title">Delete “${esc(ctx.label)}”?</h3>
       <div class="dlg-facts">${paths.slice(0, 8).map(p => `<div class="path">${esc(p)}</div>`).join("")}${paths.length > 8 ? `<div class="meta">and ${fmtInt(paths.length - 8)} more</div>` : ""}</div>
       <div class="dlg-line"><b>${esc(size(goes))}</b><span>at the last scan</span>${badge(ctx.safety)}</div>
       <p>${esc(what)}</p>
       ${warns.join("")}
-      <p class="dlg-hint">Recycle Bin: you can restore it, and the space is freed when you empty the Recycle Bin. Delete permanently: the space is freed now.</p>
+      ${check.bin ? `<p class="dlg-hint">Recycle Bin: you can restore it, and the space is freed when you empty the Recycle Bin. Delete permanently: the space is freed now.</p>` : ""}
     </div>
     <div class="dlg-foot">
       <button class="btn" type="button" data-act="close" autofocus>Cancel</button>
-      <button class="btn${trashFirst ? " primary" : ""}" type="button" data-act="do-delete" data-mode="trash">Move to Recycle Bin</button>
+      ${check.bin ? `<button class="btn${trashFirst ? " primary" : ""}" type="button" data-act="do-delete" data-mode="trash">Move to Recycle Bin</button>` : ""}
       <button class="btn danger${trashFirst ? "" : " solid"}" type="button" data-act="do-delete" data-mode="forever">${ICONS.trash}Delete permanently</button>
     </div>`);
+}
+const noBinLine = () => warnLine(`${esc(APP.drive)} has no Recycle Bin, or it's turned off in Windows: this can't be undone.`);
+const copiesOf = id => id[0] === "f" ? DATA.dupes[+id.slice(1)].copies.map(c => c[0]) : DATA.dupFolders[+id.slice(1)].paths;
+// every other copy is gone: deleting this one isn't removing a duplicate any more
+function askLastCopy(ctx, others) {
+  const inBin = others.filter(p => (pathState(p) || {}).state === "trashed");
+  const list = (inBin.length ? inBin : others).map(p => `<div class="path">${esc(p)}</div>`).join("");
+  openDialog(`<div class="dlg-body"><h3 id="dlg-title">This is the last copy of “${esc(ctx.label)}”</h3>
+      <div class="dlg-facts"><div class="path">${esc(ctx.paths[0])}</div></div>
+      <p>${inBin.length ? `${plural(inBin.length, "other copy is", "other copies are")} in the Recycle Bin, until it's emptied:` : `The ${others.length === 1 ? "other copy is" : "other copies are"} no longer on the drive:`}</p>
+      <div class="dlg-facts">${list}</div>
+      ${warnLine("If you delete this one too, nothing is left of it.")}${ctx.check.bin ? "" : noBinLine()}</div>
+    <div class="dlg-foot">
+      <button class="btn primary" type="button" data-act="close" autofocus>Keep it</button>
+      ${ctx.check.bin ? `<button class="btn" type="button" data-act="do-delete" data-mode="trash">Move to Recycle Bin</button>`
+      : `<button class="btn danger" type="button" data-act="do-delete" data-mode="forever">${ICONS.trash}Delete permanently</button>`}</div>`);
 }
 async function doDelete(mode) {
   const ctx = PENDING;
@@ -1373,9 +1667,10 @@ async function doDelete(mode) {
   closeDialog();
   afterDelete(ctx, res);
 }
-async function doDeleteAsAdmin() {
-  const ctx = LAST_DELETE;
-  if (!ctx) return;
+async function doDeleteAsAdmin(path) {
+  const n = NEEDS.get(path.toLowerCase());
+  if (!n) return;
+  const ctx = { label: baseName(n.path), paths: [n.path], contents: n.contents };
   const r = await api().delete_as_admin(APP.drive, ctx.paths, ctx.contents);
   if (!r.ok) { toast(esc(r.error), "bad"); return; }
   const wait = toast("Windows asks for administrator rights, then the rest is deleted…", "wait", { sticky: true });
@@ -1388,7 +1683,7 @@ function afterDelete(ctx, res) {
   if (res.ok === false && res.error) { toast(esc(res.error), "bad"); return; }
   applyRecord(res);
   if (res.usage) APP.usage = res.usage;
-  render(); renderFreed();
+  redraw();
   const name = `<b>${esc(ctx.label)}</b>`;
   const states = (res.paths || []).map(p => p.state);
   const all = s => states.length && states.every(x => x === s);
@@ -1399,6 +1694,8 @@ function afterDelete(ctx, res) {
     if (res.cancelled) {
       msg = none ? "Cancelled: nothing was moved to the Recycle Bin." : "Cancelled. What was already moved stays in the Recycle Bin.";
       kind = "";
+    } else if (res.forever && (all("deleted") || all("emptied"))) {
+      msg = `${name} was too big for the Recycle Bin, so Windows deleted it permanently.`;
     } else if (all("trashed")) {
       msg = `Moved ${name} to the Recycle Bin. The space is freed when you empty the Recycle Bin.`;
       actions = emptyBin;
@@ -1406,6 +1703,7 @@ function afterDelete(ctx, res) {
       msg = `${name} wasn't moved to the Recycle Bin.`; kind = "bad";
     } else {
       msg = `Moved part of ${name} to the Recycle Bin. The space is freed when you empty the Recycle Bin.`; kind = "";
+      if (res.forever) msg += " Windows deleted permanently what was too big for it.";
       actions = emptyBin;
     }
     if (res.errors && res.errors.length) msg += " " + esc(res.errors[0]);
@@ -1418,14 +1716,17 @@ function afterDelete(ctx, res) {
     kind = "";
     msg = res.files ? `Stopped. ${plural(res.files, "file", "files")} of ${name} ${res.files === 1 ? "was" : "were"} deleted · freed ${esc(size(res.freed))}. The rest is still there.` : "Stopped before anything was deleted.";
   } else if (all("deleted") || all("emptied")) {
-    msg = `Deleted ${name} · freed ${esc(size(res.freed))}.`;
+    const wasGone = ctx.check && (ctx.check.missing || []).length === ctx.paths.length;
+    msg = wasGone ? `${name} was already gone from the drive.` : `Deleted ${name}${res.freed ? ` · freed ${esc(size(res.freed))}` : ""}.`;
   } else {
     kind = none ? "bad" : "";
     msg = res.freed ? `Deleted part of ${name} · freed ${esc(size(res.freed))}.` : `${name} wasn't deleted.`;
     if (res.inUse) msg += ` ${plural(res.inUse, "file is", "files are")} in use: close the app that uses ${res.inUse === 1 ? "it" : "them"}, then try again.`;
     if (res.denied) {
       msg += ` ${plural(res.denied, "item needs", "items need")} administrator rights.`;
-      if (!res.admin) { LAST_DELETE = ctx; actions = actBtn("admin-delete", "Delete the rest as administrator", ""); }
+      const rest = (res.paths || []).filter(p => NEEDS.has(p.path.toLowerCase()));
+      if (!res.admin && rest.length === 1) actions = actBtn("admin-delete", "Delete the rest as administrator", "", { path: rest[0].path });
+      else if (!res.admin && rest.length) msg += " You can finish as administrator from its row.";
     }
     if (res.errors && res.errors.length) msg += " " + esc(res.errors[0]);
   }
@@ -1454,7 +1755,7 @@ async function doEmptyBin() {
   if (!res.ok) { toast(esc(res.error || "The Recycle Bin wasn't emptied."), "bad"); return; }
   applyRecord(Object.assign({ kind: "empty-bin" }, res));
   if (res.usage) APP.usage = res.usage;
-  render(); renderFreed();
+  redraw();
   toast(`Emptied the Recycle Bin · freed ${esc(size(res.freed))}.`, "good");
 }
 
@@ -1499,7 +1800,7 @@ async function doUninstall() {
   else if (res.state === "stopped") toast(`Stopped waiting. If you finished uninstalling ${esc(p.u.name)}, scan again to update the report.`);
   else toast(esc(res.error || "The uninstall didn't work."), "bad");
   if (res.usage) APP.usage = res.usage;
-  render(); renderFreed();
+  redraw();
 }
 
 function askRun(cmd) {
@@ -1517,7 +1818,8 @@ async function doRun() {
   if (!p) return;
   closeDialog();
   const r = await api().run_command(p.cmd);
-  if (r.ok) toast("Started in a terminal window. Scan again afterwards to see the space it freed.", "good");
+  const lists = /\b(list|ls|df)\b/.test(p.cmd);      // it only shows something (docker system df, ollama list)
+  if (r.ok) toast("Started in a terminal window." + (lists ? "" : " Scan again afterwards to see the space it freed."), "good");
   else if (!r.cancelled) toast(esc(r.error), "bad");
 }
 
@@ -1526,12 +1828,13 @@ async function doRun() {
 async function refreshDone() {
   if (!APP || !DATA || BUSY || !window.pywebview || document.visibilityState !== "visible") return;
   const drive = APP.drive, scanId = APP.scanId;
-  let done;
-  try { done = await api().done(drive); } catch (e) { return; }
-  if (!Array.isArray(done) || APP.drive !== drive || APP.scanId !== scanId || doneSig(done) === DONE_SIG) return;
-  APP.done = done;
-  rebuildDone(done);
-  render(); renderFreed();
+  let now;
+  try { now = await api().now(drive); } catch (e) { return; }
+  if (!now || !Array.isArray(now.done) || !DATA || APP.drive !== drive || APP.scanId !== scanId) return;
+  if (now.usage && (!APP.usage || size(now.usage.free) !== size(APP.usage.free))) { APP.usage = now.usage; renderHeader(); }
+  if (doneSig(now.done) === DONE_SIG) return;
+  rebuildDone(now.done);
+  redraw();
 }
 window.addEventListener("focus", refreshDone);
 document.addEventListener("visibilitychange", refreshDone);
@@ -1541,9 +1844,19 @@ setInterval(refreshDone, 20000);
 function closingSoon() {
   toast("Disk Report closes as soon as what it's doing is finished and written in its log. Close it again to quit now.", "wait", { sticky: true });
 }
+// ... and this when it's closed during a scan
+function askToClose() {
+  if (dlg.open && !BUSY) dlg.close();
+  openDialog(`<div class="dlg-body"><h3 id="dlg-title">Stop the scan and close?</h3>
+      <p>Disk Report is still scanning ${esc(SCAN ? SCAN.drive : APP.drive)}. If you close it now, this scan is lost${DATA ? " and the last report stays" : ""}.</p></div>
+    <div class="dlg-foot"><button class="btn primary" type="button" data-act="close" autofocus>Keep scanning</button>
+      ${actBtn("close-app", "Stop and close", "")}</div>`);
+  PENDING = { closing: true };
+}
 
 // ------------------------------------------------------------------ start
 if (EMBEDDED) {
+  try { setTheme(localStorage.getItem("disk-report-theme")); } catch (e) { /* storage off */ }
   load(EMBEDDED);
   renderHeader();
   render();

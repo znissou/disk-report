@@ -65,19 +65,23 @@ Start menu. Prefer nothing to install? Take **`DiskReport-<version>-portable.zip
 > **More info → Run anyway**. [SECURITY.md](SECURITY.md) says how to check that your download is the file
 > published here, and links to what about 70 antivirus programs say about it on VirusTotal.
 
-Open the app and click **Scan C: now**. The scan takes one to three minutes. After that the app opens on your
-latest report; click **Scan again** whenever you want a fresh one. Each PC keeps its own scans.
+Open the app and click **Scan C: now**. The scan usually takes a few minutes. After that the app opens on your
+latest report; click **Scan again** whenever you want a fresh one. Each PC keeps its own scans. If you uninstall
+Disk Report, it asks whether to delete them too.
 
 ## Act on what you find
 
-Open any item to see what it is, and act on it right there, one thing at a time:
+The report opens on what is **safe to clean**, biggest first, with a Delete button on each row. Open any item to see
+what it is, and act on it right there, one thing at a time:
 
 - **Open in Explorer** the folder, or any file or folder listed inside it.
 - **Delete** a cache, a leftover, a big file, an extra copy of a duplicate. You choose **Move to Recycle Bin**
   (you can restore it, and the report notices when you do) or **Delete permanently** (the space is freed now, and
   you can stop it midway). Caches are
   emptied in place: the folder stays and the app fills it again when it needs to. Files in use are skipped and
-  counted; if Windows needs administrator rights for some of them, the app offers to finish as administrator.
+  counted; if Windows needs administrator rights for some of them, the row says how many are left, with a button to
+  finish as administrator. On a drive whose Recycle Bin is missing or turned off, the app says so and offers only
+  the permanent delete. Before the last copy of a duplicate goes, it tells you that it's the last one.
 - **Uninstall** an app: the app's own uninstaller starts, as it would from Settings → Apps. Disk Report notices
   when the app is gone, and its leftover folders can then be deleted too.
 - **Run** a cleaning command from the catalog (`npm cache clean --force`, `docker system prune`,
@@ -90,7 +94,8 @@ What the app never does:
 
 - Nothing happens on its own. Every action is for one item and starts only after you confirm it.
 - It never deletes Windows, Program Files, ProgramData, AppData, your user folder or the Documents,
-  Downloads, Desktop… folders themselves (only things inside them), nor anything labelled **Keep**.
+  Downloads, Desktop… folders themselves (only things inside them), nor anything labelled **Keep**. That holds
+  wherever you moved them: a folder that has your Documents inside is refused too.
 - It never deletes another account's files, nor what Windows marks as protected system files at the top of
   the drive.
 - It never deletes the folders of an app that's still installed: you uninstall the app instead. Before every
@@ -142,7 +147,7 @@ together, biggest first.
 It also finds:
 
 - **Rebuildable project folders**: `node_modules`, Python `.venv`, `build`, `.next`, `.dart_tool`,
-  `target`… across all your projects
+  `target`… across all your projects, recognised by the project files next to them
 - **Leftovers**: data of apps you uninstalled, program folders no installed app points to, old IDE
   versions, Python installs Windows no longer knows about
 - **Unused Android emulator images**, matched against your emulators
@@ -151,7 +156,7 @@ It also finds:
 - **Space the scan can't see**: restore points and file-system data, so the totals add up to
   what Windows reports
 
-Light and dark themes follow your Windows setting.
+The light and dark themes follow your Windows setting, or you choose one at the top of the window.
 
 ![The report in light mode](docs/overview.png)
 
@@ -202,9 +207,9 @@ doesn't.
   folders and app data to the app they belong to, and expose folders nothing points to any more.
 - **Projects are detected by their files.** `build` counts as rebuildable only next to a
   `pubspec.yaml`, `build.gradle`, `CMakeLists.txt`…; `target` only next to a `Cargo.toml` or
-  `pom.xml`, and so on.
+  `pom.xml`, `node_modules` only next to a `package.json`, and so on.
 - **Duplicates.** Files of 20 MB or more with the same size and identical content at the start,
-  middle and end; folders with exactly the same file list.
+  middle and end; folders with the same files: names, sizes, and samples of their content.
 - **The app** shows the same report in its own window ([pywebview](https://pywebview.flowrl.com/), using
   the Edge WebView2 engine built into Windows; on a PC without it, the app says so and offers Microsoft's
   download). Scans are kept in `%LOCALAPPDATA%\Disk Report`. Before any
@@ -249,14 +254,16 @@ that component contacts Microsoft when it starts, as Edge does. [SECURITY.md](SE
 measured and how to limit it. The command line doesn't use that component and has no network code at all.
 
 The scan reads file names, sizes and dates. The only contents it reads are Android emulator settings
-files and samples of the large files it compares when looking for duplicates. Reports contain your folder and
+files and samples of the files it compares when looking for duplicates. Reports contain your folder and
 file names, so `reports/` is git-ignored, and the app keeps its scans in your own AppData folder.
 
 ## Limitations
 
 - Windows only.
-- A scan takes a couple of minutes: it walks the folders instead of reading the drive's file table, which
+- A scan takes a few minutes: it walks the folders instead of reading the drive's file table, which
   would need administrator rights.
+- The app lists the drives built into the PC. For a USB drive or a network drive, use the command line:
+  `py disk_report.py --drive E`.
 - "Probably left over" and app matching are based on folder names. Check before deleting.
 - Without administrator rights, System Restore points and a few protected folders are counted under
   "Space the scan can't see" instead of being measured.
